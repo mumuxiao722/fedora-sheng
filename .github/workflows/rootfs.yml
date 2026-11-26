@@ -955,7 +955,7 @@ jobs:
               . ~/.bashrc
           fi
 
-          export DENIA_SHELL_PROFILE=$SHELL_PROFILE
+          export DENIAL_SHELL_PROFILE=$SHELL_PROFILE
 
           # Start Denial compositor on the autologin console tty
           if [ "\$(tty)" = "/dev/tty1" ] && [ -z "\${SSH_CONNECTION:-}" ] && [ -z "\${WAYLAND_DISPLAY:-}" ]; then
@@ -963,10 +963,6 @@ jobs:
           fi
           EOF
           sudo chroot "$ROOTFS_MOUNT" chown "$USERNAME:wheel" "/home/$USERNAME/.bash_profile"
-          # No HandlePowerKey= override: Denial takes the handle-power-key
-          # inhibitor and drives the action from its own settings. Without it
-          # logind keeps its poweroff default, so a missed inhibitor powers the
-          # device off instead of performing an action the user never chose.
           sudo chroot "$ROOTFS_MOUNT" systemctl enable bluetooth
           echo "✓ Denial session configured on tty1 (shell: $SHELL_PROFILE, autologin lock: ${{ inputs.autologin }}, power key: Denial settings)"
 
