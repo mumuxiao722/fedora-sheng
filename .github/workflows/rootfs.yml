@@ -21,13 +21,13 @@ on:
           - rawhide
         default: '45'
 
-      enable_third_party:
-        description: 'Enable third-party repositories'
+      install_dnf_plugins:
+        description: 'Install dnf-plugins-core (needed for COPR)'
         type: boolean
         default: false
 
       desktop:
-        description: 'server = no DE. ⚠️ Denial needs a terminal: install via extra_packages'
+        description: 'server = no DE. ⚠️ Denial has no default terminal or IME: add them via extra_packages'
         type: choice
         options:
           - 'GNOME'
@@ -37,7 +37,7 @@ on:
         default: 'GNOME'
 
       gnome_mobile:
-        description: 'GNOME Mobile (requires Enable Third-Party)'
+        description: 'GNOME Mobile (requires Install dnf-plugins-core)'
         type: boolean
         default: false
 
@@ -748,11 +748,11 @@ jobs:
             echo "enabled=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: "Enable Third-Party Repositories"
-        if: ${{ inputs.enable_third_party == true }}
+      - name: "Install dnf-plugins-core"
+        if: ${{ inputs.install_dnf_plugins == true }}
         run: |
           sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf-plugins-core
-          echo "✓ Third-party repository support enabled"
+          echo "✓ dnf-plugins-core installed"
 
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}
