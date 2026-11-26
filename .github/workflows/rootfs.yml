@@ -526,6 +526,9 @@ jobs:
             curl --fail --location --silent --show-error \
               --output "rpms/$asset" \
               "https://github.com/denialwm/denial/releases/download/$tag/$asset"
+            curl --fail --location --silent --show-error \
+              --output "rpms/$asset.sig" \
+              "https://github.com/denialwm/denial/releases/download/$tag/$asset.sig"
           done
           ls -l rpms/denial*.rpm
           # The engine installs the compositor's data directory, so a missing
@@ -534,7 +537,27 @@ jobs:
             compgen -G "$required" >/dev/null \
               || { echo "::error::no match for $required"; exit 1; }
           done
-          echo "✓ Denial RPMs ready ($tag)"
+
+          # Upstream signs the release assets instead of embedding an RPM
+          # signature, so verify every download against the published key
+          # before dnf sees it.
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          key="$RUNNER_TEMP/denial-repo-key.asc"
+          curl --fail --location --silent --show-error \
+            --output "$key" \
+            "https://github.com/denialwm/denial/releases/download/$tag/denial-repo-key.asc"
+          gpg --batch --import "$key"
+          expected=AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+          actual=$(gpg --batch --with-colons --list-keys |
+            awk -F: '$1=="fpr"{print $10; exit}')
+          [[ "$actual" == "$expected" ]] \
+            || { echo "::error::unexpected Denial signing key: $actual"; exit 1; }
+          for asset in "${assets[@]}"; do
+            gpg --batch --verify "rpms/$asset.sig" "rpms/$asset"
+          done
+          echo "✓ Denial RPMs ready ($tag, signatures verified)"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
