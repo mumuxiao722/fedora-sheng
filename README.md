@@ -48,11 +48,11 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 | Parameter | Description | Options | Default |
 |-----------|-------------|---------|---------|
-| **Fedora Version** | Fedora version to install | `43` / `44` / `45` / `rawhide` | `45` |
+| **Fedora Version** | Fedora version to install | `44` / `45` / `rawhide` | `45` |
 | **Install dnf-plugins-core** | Install dnf-plugins-core (needed for COPR) | `true` / `false` | `false` |
 | **Desktop** | Desktop environment to install | `GNOME` / `KDE Plasma` / `Denial` / `server` | `GNOME` |
 | **GNOME Mobile** | Use GNOME Mobile from @mobility/gnome-mobile COPR (requires Install dnf-plugins-core). Package availability differs per Fedora release — see the **CRITICAL WARNING** below and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. | `true` / `false` | `false` |
-| **Plasma Mobile** | Use Plasma Mobile shell instead of Plasma Desktop (only when Desktop=KDE Plasma). Only Fedora 43 confirmed working. Crashes on fc44/45/rawhide. SDDM has been replaced with plasma-login-manager which may fix this, but untested. | `true` / `false` | `false` |
+| **Plasma Mobile** | Use Plasma Mobile shell instead of Plasma Desktop (only when Desktop=KDE Plasma). Crashes on all currently supported releases (fc44/45/rawhide). SDDM has been replaced with plasma-login-manager which may fix this, but untested. | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (no on-screen keyboard) (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
 | **Quiet Boot** | Enable Plymouth splash screen and quiet boot messages | `true` / `false` | `true` |
@@ -66,7 +66,6 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 > **🚫 CRITICAL WARNING**
 > 
-> - **Fedora 43**: gnome-settings-daemon 49 is **expired** from COPR and the latest mutter build **fails**. The repo still serves gsd=51~beta alongside mutter+shell=49^mobile (built 2026-03), so selecting GNOME Mobile on fc43 produces a **mixed build**. This version mismatch **may cause runtime issues or instability**. Use at your own risk.
 > - **Fedora 44**: only gnome-settings-daemon (51~beta) is published; gnome-shell and mutter are **missing** (latest mutter build failed, gnome-shell build forked). GNOME Mobile cannot be assembled, so the build **falls back to the original Fedora GNOME**. **This project is NOT responsible** for fc44 builds that end up with standard GNOME instead of GNOME Mobile.
 > - **Fedora 45 / rawhide**: the complete mobile set — gnome-shell, mutter and gnome-settings-daemon **51.1.mobile.3**, built 2026-10-20 — is available for both aarch64 and x86_64.
 > - **If unsure**, check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) to verify packages are available before building.
@@ -191,13 +190,13 @@ After rebooting, the device should start from slot B and boot into Fedora.
 
 ### GNOME Mobile
 
-1. **Package status differs per Fedora release** – see the **CRITICAL WARNING** under [Advanced Configuration](#advanced-configuration) and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. As of October 2026, Fedora 45 and rawhide are fully supported; Fedora 43 and 44 are not.
+1. **Package status differs per Fedora release** – see the **CRITICAL WARNING** under [Advanced Configuration](#advanced-configuration) and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. As of October 2026, Fedora 45 and rawhide are fully supported; Fedora 44 is not.
 2. **Random crashes back to GDM** – GNOME Mobile may randomly crash and drop back to the GDM login screen. This is an upstream issue, also reproducible on Debian.
 3. **GDM password input invisible** – The password input field on GDM may appear blank, but typing still works. This is also an upstream issue present on Debian.
 
 ### KDE Plasma Mobile
 
-1. **Plasma Mobile crashes on Fedora 44, 45, and rawhide** – Desktop crashes during startup. Only **Fedora 43** is confirmed working.
+1. **Plasma Mobile crashes on Fedora 44, 45, and rawhide** – Desktop crashes during startup. No currently supported release is confirmed working.
 2. **Partial mobile UI is accessible** – Even when the desktop crashes, some mobile shell components still function: the first-boot setup wizard, lock screen password input, and the power menu (shutdown/restart/logout).
 3. I switched from SDDM to `plasma-login-manager` (SDDM is deprecated on Fedora). This **may** resolve the Plasma Mobile crash, but I have **not tested it yet**. Feedback welcome.
 
