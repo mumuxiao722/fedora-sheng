@@ -930,10 +930,12 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
           sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
-          # sheng-audio-init ships in sheng-fedora-configs; mask it on this
-          # branch to evaluate audio without the bring-up script in the way.
-          sudo chroot "$ROOTFS_MOUNT" systemctl mask sheng-audio-init.service
-          echo "✓ Services enabled (sheng-audio-init masked)"
+          # sheng-audio-init comes from sheng-fedora-configs and is required:
+          # on-device testing showed audio only works with it enabled.  Its
+          # %post already enables it; make that explicit here so a future
+          # %post change cannot silently drop it.
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
+          echo "✓ Services enabled"
 
       - name: "Enable sheng-gnome-fix (GNOME auto-rotation + power key)"
         if: ${{ inputs.desktop == 'GNOME' }}
