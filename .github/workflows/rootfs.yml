@@ -145,24 +145,6 @@ on:
           - 'plymouth-theme-fade-in'
         default: 'default'
 
-      kernel_source:
-        description: |
-          Kernel source:
-          - sheng-packages: kernel-sm8550 RPM from GhfunNiHe's release
-          - own: kernel-sheng.zip from a release of this repo (fork his repo
-            and change kernel-sm8550.spec there to build your own kernel)
-        type: choice
-        options:
-          - 'sheng-packages'
-          - 'own'
-        default: 'sheng-packages'
-
-      kernel_branch:
-        description: 'Release tag in this repo (only when kernel_source=own)'
-        type: string
-        required: false
-        default: 'sheng-7.3.4'
-
 jobs:
   # ==========================================================================
   # Build the one RPM that sheng-fedora-packages does not ship
@@ -237,13 +219,6 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # kernel-sm8550 is only needed when kernel_source=sheng-packages;
-          # kernel_source=own supplies kernel-sheng from our own release.
-          if [[ "${{ inputs.kernel_source }}" == "sheng-packages" ]]; then
-            KERNEL_PATTERN=(--pattern 'kernel-sm8550-*.fc44.*.rpm')
-          else
-            KERNEL_PATTERN=()
-          fi
           gh release download "$SHENG_PACKAGES_TAG" \
             --repo "$SHENG_PACKAGES_REPO" \
             --dir rpms/ \
@@ -259,7 +234,7 @@ jobs:
             --pattern 'xiaomi-sheng-firmware-*.fc44.*.rpm' \
             --pattern 'xiaomi-sheng-keyboard-helper-*.fc44.*.rpm' \
             --pattern 'xiaomi-sheng-thp-*.fc44.*.rpm' \
-            "${KERNEL_PATTERN[@]}"
+            --pattern 'kernel-sm8550-*.fc44.*.rpm' 
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
@@ -275,10 +250,8 @@ jobs:
             compgen -G "$required" >/dev/null \
               || { echo "::error::no match for $required"; exit 1; }
           done
-          if [[ "${{ inputs.kernel_source }}" == "sheng-packages" ]]; then
-            compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
-              || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
-          fi
+          compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
+            || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
 
           # sheng-fedora-configs comes from our fork: audio softdep in
           # modprobe.d, alsa-utils dependency and the audio-init unmask.
@@ -379,26 +352,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
-      - name: "Download own kernel release (own)"
-        if: ${{ inputs.kernel_source == 'own' }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh release download "${{ inputs.kernel_branch }}" \
-            --repo "${{ github.repository }}" \
-            --pattern "kernel-sheng.zip" \
-            --dir rpms/ \
-            --clobber
-          cd rpms && unzip -o kernel-sheng.zip && rm -f kernel-sheng.zip && cd ..
-          compgen -G 'rpms/kernel-sheng-*.rpm' >/dev/null \
-            || { echo "::error::no kernel-sheng RPM in kernel-sheng.zip"; exit 1; }
-          echo "✓ own kernel downloaded (${{ inputs.kernel_branch }})"
-
       # Non-Plymouth builds use the prebuilt boot image, which already has the
       # right cmdline for single/dual boot.  Plymouth or a custom partition
       # still need our own mkbootimg pass.
       - name: "Download prebuilt boot image (no Plymouth)"
-        if: ${{ inputs.quiet_boot == false && inputs.kernel_source == 'sheng-packages' && (inputs.boot_mode == 'single (userdata)' || inputs.boot_mode == 'dual (linux)') }}
+        if: ${{ inputs.quiet_boot == false && (inputs.boot_mode == 'single (userdata)' || inputs.boot_mode == 'dual (linux)') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
@@ -458,15 +416,6 @@ jobs:
               ;;
           esac
           echo "✓ DE name set"
-
-      - name: "Parse Kernel Source"
-        id: kernel
-        run: |
-          case "${{ inputs.kernel_source }}" in
-            own) echo "name=own" >> $GITHUB_OUTPUT ;;
-            *)            echo "name=sheng-packages" >> $GITHUB_OUTPUT ;;
-          esac
-          echo "✓ Kernel source name set"
 
       - name: "Verify Arguments"
         run: |
@@ -567,9 +516,6 @@ jobs:
           '
 
           KERNEL_PKG="kernel-sm8550"
-          if [[ "${{ inputs.kernel_source }}" == "own" ]]; then
-            KERNEL_PKG="kernel-sheng"
-          fi
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
 
@@ -944,7 +890,7 @@ jobs:
       - name: "Upload Boot Image"
         uses: actions/upload-artifact@v7
         with:
-          name: boot-${{ steps.kernel.outputs.name }}-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
+          name: boot-sheng-packages-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
           path: boot.img
           retention-days: 14
           if-no-files-found: warn
