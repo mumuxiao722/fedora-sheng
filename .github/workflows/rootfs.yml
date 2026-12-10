@@ -217,7 +217,6 @@ jobs:
             --repo "$SHENG_PACKAGES_REPO" \
             --dir rpms/ \
             --clobber \
-            --pattern 'alsa-xiaomi-sheng-*.fc44.*.rpm' \
             --pattern 'libssc-*.fc44.*.rpm' \
             --pattern 'sheng-sensors-*.fc44.*.rpm' \
             --pattern 'sheng-devauth-*.fc44.*.rpm' \
@@ -230,7 +229,6 @@ jobs:
             --pattern 'xiaomi-sheng-thp-*.fc44.*.rpm' \
             --pattern 'kernel-sm8550-*.fc44.*.rpm'
           for required in \
-            'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
             'rpms/sheng-devauth-*.rpm' \
@@ -251,11 +249,12 @@ jobs:
           # iio-sensor-proxy provide) and sheng-fedora-configs (audio).
           gh release download "$SHENG_FIXES_TAG" \
             --repo "$SHENG_FIXES_REPO" \
+            --pattern 'alsa-xiaomi-sheng-*.rpm' \
             --pattern 'iio-sensor-proxy-ssc-*.rpm' \
             --pattern 'sheng-fedora-configs-*.rpm' \
             --dir rpms/ \
             --clobber
-          for required in 'rpms/iio-sensor-proxy-ssc-*.rpm' 'rpms/sheng-fedora-configs-*.rpm'; do
+          for required in 'rpms/alsa-xiaomi-sheng-*.rpm' 'rpms/iio-sensor-proxy-ssc-*.rpm' 'rpms/sheng-fedora-configs-*.rpm'; do
             compgen -G "$required" >/dev/null \
               || { echo "::error::no match for $required"; exit 1; }
           done
@@ -497,6 +496,7 @@ jobs:
             fi
             test "$(rpm -q --qf %{VERSION} iio-sensor-proxy-ssc)" = "3.9"
             rpm -q sheng-fedora-configs | grep -q '1-5'
+            rpm -q alsa-xiaomi-sheng | grep -q '1.0-3'
             readlink /usr/share/hexagon-dsp | grep -qx qcom
           '
 
