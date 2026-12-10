@@ -631,22 +631,6 @@ jobs:
           sudo cp /etc/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
           echo "✓ Virtual file systems mounted"
 
-      - name: "Exclude official iio-sensor-proxy"
-        run: |
-          # The exclude above only covers the podman transaction. Every later
-          # dnf run happens inside the chroot, so pin it in dnf.conf as well.
-          # The image ships pocketblue's SSC-enabled 3.9-1; Fedora's build has
-          # no SSC support, so an upgrade must never replace it.
-          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
-          if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
-            sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
-            sudo sed -i '/^\[main\]/a exclude=iio-sensor-proxy' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
-          else
-            printf '[main]\nexclude=iio-sensor-proxy\n' | \
-              sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null
-          fi
-          echo "✓ Fedora's iio-sensor-proxy excluded in the chroot"
-
       - name: "Install Custom RPMs"
         run: |
           # Every device RPM (sheng-fedora-packages), pocketblue's SSC-enabled
@@ -684,6 +668,22 @@ jobs:
           fi
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
+
+      - name: "Exclude official iio-sensor-proxy"
+        run: |
+          # The exclude above only covers the podman transaction. Every later
+          # dnf run happens inside the chroot, so pin it in dnf.conf as well.
+          # The image ships pocketblue's SSC-enabled 3.9-1; Fedora's build has
+          # no SSC support, so an upgrade must never replace it.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
+          if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
+            sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+            sudo sed -i '/^\[main\]/a exclude=iio-sensor-proxy' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+          else
+            printf '[main]\nexclude=iio-sensor-proxy\n' | \
+              sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null
+          fi
+          echo "✓ Fedora's iio-sensor-proxy excluded in the chroot"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
