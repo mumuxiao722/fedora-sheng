@@ -52,7 +52,7 @@
 | **Install dnf-plugins-core** | 安装 dnf-plugins-core（COPR 需要） | `true` / `false` | `false` |
 | **Desktop** | 要安装的桌面环境 | `GNOME` / `KDE Plasma` / `Denial` / `server` | `GNOME` |
 | **GNOME Mobile** | 使用 @mobility/gnome-mobile COPR 的 GNOME Mobile（需要安装 dnf-plugins-core）。各 Fedora 版本的包可用性不同——详见下方**严重警告**，构建前请查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/)。 | `true` / `false` | `false` |
-| **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。在所有当前受支持的版本（fc44/45/rawhide）上均崩溃。已将 SDDM 替换为 plasma-login-manager，可能解决此问题但未测试。 | `true` / `false` | `false` |
+| **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。已配合 plasma-login-manager 测试可用。 | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（无屏幕键盘）（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
 | **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
@@ -193,12 +193,6 @@ fastboot reboot
 1. **各 Fedora 版本的包状态不同** – 详见 [Advanced Configuration](#advanced-configuration) 下方的**严重警告**，构建前请查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/)。截至 2026 年 10 月，Fedora 45 与 rawhide 完全支持，Fedora 44 不支持。
 2. **随机崩溃回到 GDM** – GNOME Mobile 可能会随机崩溃并返回 GDM 登录界面。这是上游问题，在 Debian 上也可复现。
 3. **GDM 密码输入框不可见** – GDM 登录界面的密码输入框可能显示为空白，但实际可以输入。这也是上游问题，在 Debian 上同样存在。
-
-### KDE Plasma Mobile
-
-1. **Plasma Mobile 在 Fedora 44、45 和 rawhide 上崩溃** – 桌面启动时崩溃。目前没有任何受支持的版本确认可用。
-2. **部分移动 UI 仍可访问** – 即使桌面崩溃，部分移动 shell 组件仍可正常工作：首次启动引导、锁屏密码输入、以及电源菜单（关机/重启/注销）。
-3. 我已将 SDDM 替换为 `plasma-login-manager`（SDDM 在 Fedora 上已弃用）。这**可能**解决 Plasma Mobile 崩溃的问题，但我**尚未测试**。欢迎反馈。
 
 ---
 
