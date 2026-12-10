@@ -211,9 +211,9 @@ jobs:
       # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  Pin the
       # tag: a moving Release would silently change what the image ships.
       #
-      # Deliberately NOT downloaded: that repo's boot_sheng_*.img.  We build
-      # boot.img ourselves from the kernel Image.gz + DTB so the cmdline
-      # (quiet/splash/plymouth) and the kernel choice stay under our control.
+      # boot.img: non-Plymouth single/dual builds take the prebuilt boot_sheng_*.img
+      # (downloaded separately below); everything else is packed here with
+      # mkbootimg so the cmdline matches.
       - name: "Download sheng-fedora-packages RPMs"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -234,7 +234,7 @@ jobs:
             --pattern 'xiaomi-sheng-firmware-*.fc44.*.rpm' \
             --pattern 'xiaomi-sheng-keyboard-helper-*.fc44.*.rpm' \
             --pattern 'xiaomi-sheng-thp-*.fc44.*.rpm' \
-            --pattern 'kernel-sm8550-*.fc44.*.rpm' 
+            --pattern 'kernel-sm8550-*.fc44.*.rpm'
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
