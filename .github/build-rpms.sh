@@ -12,7 +12,7 @@ FEDORA_VERSION="${1:-44}"
 echo "=== Building RPMs in Fedora ${FEDORA_VERSION} ==="
 
 # Install build dependencies
-dnf install -y rpm-build gcc gcc-c++ make pkg-config git glib2-devel
+dnf install -y rpm-build gcc gcc-c++ make pkg-config git glib2-devel systemd-rpm-macros
 
 # Set up rpmbuild directory in workspace
 mkdir -p /workspace/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
