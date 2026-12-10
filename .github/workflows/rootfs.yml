@@ -476,7 +476,7 @@ jobs:
       - name: "Install Build Tools"
         run: |
           sudo apt-get update
-          sudo apt-get install -y tar xz-utils e2fsprogs dnf
+          sudo apt-get install -y tar xz-utils e2fsprogs dnf android-sdk-libsparse-utils
           echo "✓ Build tools installed"
 
       - name: "Download RPM Artifacts"
@@ -696,7 +696,6 @@ jobs:
               iw \
               lm_sensors \
               wireless-regdb \
-              qbootctl \
               glib2 \
               libqmi \
               libmbim \
@@ -1053,6 +1052,17 @@ jobs:
           fi
           e2fsck -f -y rootfs.img
           tune2fs -U ee8d3593-59b1-480e-a3b6-4fefb17ee7d8 rootfs.img
+
+          # fastboot parses raw ext4 images as sparse first and prints
+          # "Invalid sparse file format at header magic" before falling back.
+          # Ship a real sparse image so the flash is quiet and faster.
+          if command -v img2simg >/dev/null 2>&1; then
+            img2simg rootfs.img rootfs.sparse.img
+            mv rootfs.sparse.img rootfs.img
+            echo "✓ rootfs.img converted to sparse format ($(du -h rootfs.img | cut -f1))"
+          else
+            echo "::warning::img2simg not available, keeping the raw image"
+          fi
           echo "✓ Image unmounted, UUID set"
 
       - name: "Upload Boot Image"
