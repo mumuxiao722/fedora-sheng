@@ -3,6 +3,12 @@
 
 name: Build Fedora RootFS
 
+# Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
+# of being built here.  Keep the pin in one place: both jobs read these.
+env:
+  SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
+  SHENG_PACKAGES_TAG: sheng-afe0a62
+
 on:
   workflow_dispatch:
     inputs:
@@ -11,14 +17,15 @@ on:
         type: boolean
         default: true
 
+      # This branch pins fc44 on purpose: the sensor/DSP packages below come
+      # from GhfunNiHe/sheng-fedora-packages, which only publishes .fc44 builds
+      # today.  Do not add 45/rawhide here until that repo does (see docs/).
       fedora_version:
-        description: 'Fedora Version'
+        description: 'Fedora Version (fc44 only on this branch)'
         type: choice
         options:
           - 44
-          - 45
-          - rawhide
-        default: '45'
+        default: '44'
 
       install_dnf_plugins:
         description: 'Install dnf-plugins-core (needed for COPR)'
@@ -312,14 +319,27 @@ jobs:
       - name: "Checkout Repo"
         uses: actions/checkout@v7
 
+      # libssc is a BuildRequires of xiaomi-sheng-thp.  Grab the exact RPM the
+      # image will ship so the headers and the runtime library cannot drift.
+      - name: "Download libssc for build"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p external-rpms
+          gh release download "$SHENG_PACKAGES_TAG" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --pattern 'libssc-*.fc44.*.rpm' \
+            --dir external-rpms \
+            --clobber
+          compgen -G 'external-rpms/libssc-*.rpm' >/dev/null \
+            || { echo "::error::no libssc RPM downloaded"; exit 1; }
+          ls -l external-rpms
+
       - name: "Build RPMs in Fedora Container"
         run: |
           FEDORA_VERSION=${{ inputs.fedora_version }}
-          if [ "$FEDORA_VERSION" = "rawhide" ]; then
-            RPM_SUFFIX="fc46"
-          else
-            RPM_SUFFIX="fc${FEDORA_VERSION}"
-          fi
+          RPM_SUFFIX="fc${FEDORA_VERSION}"
           echo "RPM_SUFFIX=${RPM_SUFFIX}" >> $GITHUB_ENV
 
           podman pull registry.fedoraproject.org/fedora:${FEDORA_VERSION}
@@ -335,21 +355,10 @@ jobs:
       - name: "Clean debuginfo/devel RPMs"
         run: find rpmbuild/RPMS -name "*-debuginfo-*" -o -name "*-devel-*" | xargs rm -f
 
-      - name: "Upload libssc RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: libssc-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/libssc-[0-9]*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload fastrpc RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: fastrpc-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/fastrpc-*.rpm
-          retention-days: 3
-          if-no-files-found: error
+      # libssc, iio-sensor-proxy-ssc, sheng-sensors and fastrpc are no longer
+      # built here: they come from GhfunNiHe/sheng-fedora-packages (fc44) and
+      # Fedora's own fastrpc / fastrpc-services.  See the "Download
+      # sheng-fedora-packages RPMs" step in build-rootfs.
 
       - name: "Upload xiaomi-sheng-thp RPM"
         uses: actions/upload-artifact@v7
@@ -367,14 +376,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: "Upload iio-sensor-proxy RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: iio-sensor-proxy-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/iio-sensor-proxy-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
       - name: "Upload firmware-xiaomi-sheng RPM"
         uses: actions/upload-artifact@v7
         with:
@@ -383,13 +384,9 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: "Upload sheng-audio-fix RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: sheng-audio-fix-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/sheng-audio-fix-*.rpm
-          retention-days: 3
-          if-no-files-found: error
+      # sheng-audio-fix is intentionally disabled on this branch: the new
+      # sensor/DSP stack is being tested on its own first, without the
+      # sheng-audio-init service touching the sound card.
 
       - name: "Upload sheng-devauth RPM"
         uses: actions/upload-artifact@v7
@@ -420,14 +417,6 @@ jobs:
         with:
           name: xiaomi-sheng-keyboard-backlight-rpm-${{ env.RPM_SUFFIX }}
           path: rpmbuild/RPMS/noarch/xiaomi-sheng-keyboard-backlight-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload sheng-sensors RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: sheng-sensors-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/sheng-sensors-*.rpm
           retention-days: 3
           if-no-files-found: error
 
@@ -484,6 +473,35 @@ jobs:
         with:
           path: rpms/
           merge-multiple: true
+
+      # Sensor / DSP stack comes from GhfunNiHe/sheng-fedora-packages instead
+      # of being built here.  Pin the tag: a moving Release would silently
+      # change what the image ships.
+      #
+      # Deliberately NOT downloaded: that repo's boot_sheng_*.img.  We build
+      # boot.img ourselves from the kernel Image.gz + DTB so the cmdline
+      # (quiet/splash/plymouth) and the kernel choice stay under our control.
+      - name: "Download sheng-fedora-packages RPMs"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "$SHENG_PACKAGES_TAG" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --pattern 'libssc-*.fc44.*.rpm' \
+            --pattern 'iio-sensor-proxy-ssc-*.fc44.*.rpm' \
+            --pattern 'sheng-sensors-*.fc44.*.rpm' \
+            --dir rpms/ \
+            --clobber
+          for required in \
+            'rpms/libssc-[0-9]*.fc44.aarch64.rpm' \
+            'rpms/iio-sensor-proxy-ssc-*.fc44.aarch64.rpm' \
+            'rpms/sheng-sensors-*.fc44.noarch.rpm'; do
+            compgen -G "$required" >/dev/null \
+              || { echo "::error::no match for $required"; exit 1; }
+          done
+          ls -l rpms/libssc-*.rpm rpms/iio-sensor-proxy-ssc-*.rpm rpms/sheng-sensors-*.rpm
+          echo "✓ sheng-fedora-packages RPMs downloaded ($SHENG_PACKAGES_TAG)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -676,6 +694,10 @@ jobs:
       - name: "Install Fedora via DNF"
         run: |
           FEDORA_VERSION=${{ inputs.fedora_version }}
+          # iio-sensor-proxy-ssc (from sheng-fedora-packages) Provides
+          # iio-sensor-proxy and Conflicts with Fedora's package of the same
+          # name, so keep Fedora's copy out of every transaction from the
+          # start, not just at custom-RPM install time.
           sudo podman run --rm \
             -v "/mnt/rootfs:/mnt/rootfs" \
             registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
@@ -685,6 +707,7 @@ jobs:
               --use-host-config \
               --setopt=install_weak_deps=False \
               --setopt=tsflags=nodocs \
+              --exclude=iio-sensor-proxy \
               install -y \
               @core \
               systemd systemd-sysv \
@@ -714,21 +737,45 @@ jobs:
           sudo cp /etc/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
           echo "✓ Virtual file systems mounted"
 
+      - name: "Exclude official iio-sensor-proxy"
+        run: |
+          # The exclude above only covers the podman transaction. Every later
+          # dnf run happens inside the chroot, so pin it in dnf.conf as well:
+          # otherwise gnome-settings-daemon and friends would drag in Fedora's
+          # iio-sensor-proxy, which Conflicts with iio-sensor-proxy-ssc.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
+          if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
+            sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+            sudo sed -i '/^\[main\]/a exclude=iio-sensor-proxy' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+          else
+            printf '[main]\nexclude=iio-sensor-proxy\n' | \
+              sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null
+          fi
+          echo "✓ Fedora's iio-sensor-proxy excluded in the chroot"
+
       - name: "Install Custom RPMs"
         run: |
-          # xiaomi-sheng + sheng-gnome-fix (GNOME, from its Release) + denial
-          # (from upstream's release when desktop=Denial), all merged into rpms/.
+          # xiaomi-sheng + sheng-gnome-fix + the sensor stack from
+          # sheng-fedora-packages (libssc, iio-sensor-proxy-ssc, sheng-sensors)
+          # + denial (when desktop=Denial), all merged into rpms/.
+          #
+          # sheng-sensors no longer Requires iio-sensor-proxy, so the proxy has
+          # to come in through the glob above; check it afterwards instead of
+          # relying on dependencies.
           cp rpms/*.rpm "$ROOTFS_MOUNT/tmp/"
           sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
           sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
-          echo "✓ Custom RPMs installed"
 
-      - name: "Versionlock iio-sensor-proxy"
-        run: |
-          # Lock iio-sensor-proxy to prevent Fedora repo updates from overwriting our custom build
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y python3-dnf-plugin-versionlock
-          sudo chroot "$ROOTFS_MOUNT" dnf versionlock add iio-sensor-proxy
-          echo "✓ iio-sensor-proxy versionlocked"
+          sudo chroot "$ROOTFS_MOUNT" bash -c '
+            set -e
+            rpm -q libssc iio-sensor-proxy-ssc sheng-sensors fastrpc fastrpc-services
+            if rpm -q iio-sensor-proxy >/dev/null 2>&1; then
+              echo "::error::Fedora official iio-sensor-proxy got installed"
+              exit 1
+            fi
+            readlink /usr/share/hexagon-dsp | grep -qx qcom
+          '
+          echo "✓ Custom RPMs installed and verified"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
@@ -975,7 +1022,8 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
           sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
-          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
+          # sheng-audio-init is disabled on this branch: test the new sensor/DSP
+          # stack without the audio bring-up script in the way.
           echo "✓ Services enabled"
 
       - name: "Enable sheng-gnome-fix (GNOME auto-rotation + power key)"
@@ -1013,6 +1061,12 @@ jobs:
 
       - name: "Generate boot.img"
         run: |
+          # boot.img is built here, from the kernel that ends up in the rootfs,
+          # so the cmdline below (quiet / splash / plymouth) and the kernel
+          # build (prebuilt or custom) stay independent of the sensor stack.
+          # Do not replace this with GhfunNiHe/sheng-fedora-packages'
+          # boot_sheng_*.img: repacking their image for a different cmdline or
+          # a custom kernel is exactly the problem this step avoids.
           PARTITION="${{ steps.partition.outputs.label }}"
           CMDLINE="root=PARTLABEL=$PARTITION"
 

@@ -38,18 +38,16 @@ git clone --depth 1 --branch v0.2.3 https://github.com/ianchb/xiaomi-pen-status.
 git clone --depth 1 --branch v0.2.0 https://github.com/ianchb/xiaomi-sheng-keyboard-helper.git
 git clone --depth 1 --branch v0.1.4 https://github.com/ianchb/xiaomi-sheng-fingerprint.git
 git clone --depth 1 https://github.com/slhssb/xiaomi-sheng-keyboard-backlight.git
-git clone --depth 1 https://github.com/alghiffaryfa19/sheng-sensors-file.git
 
 git clone --depth 1 --sparse https://github.com/ianchb/debian-sheng.git debian-sheng
 cd debian-sheng
 git sparse-checkout set alsa-xiaomi-sheng
 cd /tmp
 
-git clone --depth 1 --branch v1.0.2 https://github.com/qualcomm/fastrpc.git
-
-git clone https://codeberg.org/DylanVanAssche/libssc.git libssc
-
-git clone --depth 1 --branch 3.9 https://gitlab.freedesktop.org/hadess/iio-sensor-proxy.git
+# libssc, iio-sensor-proxy-ssc, sheng-sensors and fastrpc are not built here
+# any more: they come from GhfunNiHe/sheng-fedora-packages (fc44) and Fedora's
+# own fastrpc / fastrpc-services.  libssc is the only one still needed at build
+# time, as a BuildRequires for xiaomi-sheng-thp.
 
 echo "✓ Source repos cloned"
 
@@ -84,8 +82,6 @@ tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-keyboard-helper-0.2.0.tar.gz x
 mv xiaomi-sheng-fingerprint xiaomi-sheng-fingerprint-0.1.4
 tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-fingerprint-0.1.4.tar.gz xiaomi-sheng-fingerprint-0.1.4/
 
-cd /tmp/sheng-sensors-file
-tar -czf /workspace/rpmbuild/SOURCES/sheng-sensors-20240917.tar.gz .
 cd /tmp
 
 cp -r /tmp/debian-sheng/alsa-xiaomi-sheng /workspace/alsa-xiaomi-sheng
@@ -93,25 +89,11 @@ cd /workspace/alsa-xiaomi-sheng
 tar -czf /workspace/rpmbuild/SOURCES/alsa-xiaomi-sheng-1.0.tar.gz .
 cd /tmp
 
-mv fastrpc fastrpc-1.0.2
-tar -czf /workspace/rpmbuild/SOURCES/fastrpc-1.0.2.tar.gz fastrpc-1.0.2/
-
-mv libssc libssc-0.3.0
-tar -czf /workspace/rpmbuild/SOURCES/libssc-0.3.0.tar.gz libssc-0.3.0/
-
-mv iio-sensor-proxy iio-sensor-proxy-3.9
-tar -czf /workspace/rpmbuild/SOURCES/iio-sensor-proxy-3.9.tar.gz iio-sensor-proxy-3.9/
-
-# sheng-audio-fix (SM8550 sound card bring-up)
-mkdir -p /tmp/sheng-audio-fix-1.0
-cp -r /workspace/.github/audio-fix/etc /workspace/.github/audio-fix/usr \
-    /tmp/sheng-audio-fix-1.0/
-tar -czf /workspace/rpmbuild/SOURCES/sheng-audio-fix-1.0.tar.gz \
-    -C /tmp sheng-audio-fix-1.0
+# sheng-audio-fix is intentionally not built on this branch: the new
+# sensor/DSP stack is being evaluated without the audio bring-up script.
+# The payload stays at .github/audio-fix/ and rpms/sheng-audio-fix.spec.
 
 # Copy special source files (Source1, Patch0, etc.)
-cp /workspace/patches/adsprpcd-sensorspd.service /workspace/rpmbuild/SOURCES/
-cp /workspace/patches/wait_for_qmi_service.patch /workspace/rpmbuild/SOURCES/
 cp /workspace/patches/sheng-devauth.service /workspace/rpmbuild/SOURCES/
 cp /workspace/patches/sheng-devauth.service.d-qtee.conf /workspace/rpmbuild/SOURCES/
 
@@ -121,15 +103,10 @@ echo "✓ Source tarballs created"
 cd /workspace/rpms
 export RPM_TOPDIR=/workspace/rpmbuild
 
-# Build libssc FIRST - thp/keyboard-helper/iio-sensor-proxy need its headers
-echo "=== Building libssc ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba libssc.spec
-# Install libssc so subsequent builds can find it
-dnf install -y /workspace/rpmbuild/RPMS/aarch64/libssc-0.3.0-*.rpm
-dnf install -y /workspace/rpmbuild/RPMS/aarch64/libssc-devel-*.rpm
-
-echo "=== Building fastrpc ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba fastrpc.spec
+# libssc comes from sheng-fedora-packages; install it so xiaomi-sheng-thp can
+# find the headers and libssc.so at build time (its BuildRequires is libssc).
+echo "=== Installing libssc from sheng-fedora-packages ==="
+dnf install -y /workspace/external-rpms/libssc-*.rpm
 
 echo "=== Building xiaomi-sheng-thp ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-thp.spec
@@ -137,14 +114,8 @@ rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-thp.spec
 echo "=== Building xiaomi-sheng-keyboard-helper ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-keyboard-helper.spec
 
-echo "=== Building iio-sensor-proxy ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba iio-sensor-proxy.spec
-
 echo "=== Building firmware-xiaomi-sheng ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba firmware-xiaomi-sheng.spec
-
-echo "=== Building sheng-audio-fix ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba sheng-audio-fix.spec
 
 echo "=== Building sheng-devauth ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba sheng-devauth.spec
@@ -157,9 +128,6 @@ rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-charger-mode.spec
 
 echo "=== Building xiaomi-sheng-keyboard-backlight ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-keyboard-backlight.spec
-
-echo "=== Building sheng-sensors ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba sheng-sensors.spec
 
 echo "=== Building alsa-xiaomi-sheng ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba alsa-xiaomi-sheng.spec

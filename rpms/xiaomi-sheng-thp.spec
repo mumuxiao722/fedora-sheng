@@ -19,7 +19,7 @@ Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  gcc-c++
 BuildRequires:  make
 BuildRequires:  glib2-devel
-BuildRequires:  libssc-devel
+BuildRequires:  libssc
 Requires:       systemd
 
 %description
