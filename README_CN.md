@@ -199,7 +199,6 @@ fastboot reboot
 - **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file）
 - **[slhssb](https://github.com/slhssb)** – 键盘背光驱动（xiaomi-sheng-keyboard-backlight）
 - **[GhfunNiHe](https://github.com/GhfunNiHe)** – 自动分区扩容（growfs）实现，以及 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，本 rootfs 的内核、固件和设备包现在都来自这里
-- **[pocketblue](https://github.com/pocketblue)** – 提供带 SSC 支持的 `iio-sensor-proxy`，以及调试期间使用的 USB gadget 网络包
 - **[code002-2](https://github.com/code002-2)** – WiFi 固件警告参考
 - **[DotRedstone](https://github.com/DotRedstone)** – 提供 [nixos-sheng](https://github.com/DotRedstone/nixos-sheng) 项目，其 `fake-tablet-mode` 的合盖/开盖息屏处理、`sheng-power-key-display-toggle` 服务及 `docs/hall-sensor-rotation.md` 调试记录，是 [`sheng-gnome-fix`](https://github.com/mumuxiao722/sheng-gnome-fix) 软件包中合盖/电源键处理的基础
 - **[CFM880](https://github.com/CFM880)** – 提供 [nabu-accelerometer](https://github.com/CFM880/nabu-accelerometer)，其 `userspace/nabu-tablet-mode.c`（GPL-2.0-only）是 `sheng-gnome-fix` 新 tablet-mode 核心的移植来源

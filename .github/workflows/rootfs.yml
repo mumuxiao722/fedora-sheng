@@ -11,12 +11,6 @@ env:
   # Packages we had to change ourselves (audio softdep, audio-init unmask).
   SHENG_FIXES_REPO: mumuxiao722/sheng-fedora-packages
   SHENG_FIXES_TAG: sheng-fixes
-  # sheng-fedora-packages' iio-sensor-proxy-ssc only Provides
-  # "iio-sensor-proxy(aarch-64)", which does NOT satisfy the bare
-  # "Requires: iio-sensor-proxy" in gnome-settings-daemon.  Use pocketblue's
-  # SSC-enabled build (real package name) until that Provides is fixed
-  # upstream; this is also the direction the packaging repo itself took.
-  POCKETBLUE_IIO_URL: https://download.copr.fedorainfracloud.org/results/pocketblue/common/fedora-44-aarch64/Packages/i/iio-sensor-proxy-3.9-1.aarch64.rpm
 
 on:
   workflow_dispatch:
@@ -253,27 +247,20 @@ jobs:
           compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
             || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
 
-          # sheng-fedora-configs comes from our fork: audio softdep in
-          # modprobe.d, alsa-utils dependency and the audio-init unmask.
+          # Packages we changed ourselves: iio-sensor-proxy-ssc (bare
+          # iio-sensor-proxy provide) and sheng-fedora-configs (audio).
           gh release download "$SHENG_FIXES_TAG" \
             --repo "$SHENG_FIXES_REPO" \
+            --pattern 'iio-sensor-proxy-ssc-*.rpm' \
             --pattern 'sheng-fedora-configs-*.rpm' \
             --dir rpms/ \
             --clobber
-          compgen -G 'rpms/sheng-fedora-configs-*.rpm' >/dev/null \
-            || { echo "::error::no sheng-fedora-configs RPM downloaded"; exit 1; }
+          for required in 'rpms/iio-sensor-proxy-ssc-*.rpm' 'rpms/sheng-fedora-configs-*.rpm'; do
+            compgen -G "$required" >/dev/null \
+              || { echo "::error::no match for $required"; exit 1; }
+          done
 
-          # Interim SSC-enabled proxy (see POCKETBLUE_IIO_URL) plus the polkit
-          # rule that lets the wheel group claim sensors without auth.
-          curl --fail --location --silent --show-error \
-            --output rpms/iio-sensor-proxy-3.9-1.aarch64.rpm "$POCKETBLUE_IIO_URL"
-          mkdir -p overlay
-          gh api "repos/$SHENG_PACKAGES_REPO/contents/iio-sensor-proxy-ssc/49-iio-sensor-proxy.rules?ref=$SHENG_PACKAGES_TAG" \
-            --jq .content | base64 -d > overlay/49-iio-sensor-proxy.rules
-          test -s overlay/49-iio-sensor-proxy.rules \
-            || { echo "::error::polkit rule download failed"; exit 1; }
-
-          ls -l rpms/*.rpm overlay/
+          ls -l rpms/*.rpm
           echo "✓ sheng-fedora-packages RPMs downloaded ($SHENG_PACKAGES_TAG)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
@@ -485,8 +472,9 @@ jobs:
 
       - name: "Install Custom RPMs"
         run: |
-          # Every device RPM (sheng-fedora-packages), pocketblue's SSC-enabled
-          # iio-sensor-proxy, sheng-gnome-fix and denial are merged into rpms/.
+          # Every device RPM (sheng-fedora-packages), our iio-sensor-proxy-ssc
+          # and sheng-fedora-configs fixes, sheng-gnome-fix and denial are
+          # merged into rpms/.
           #
           # sheng-sensors no longer Requires iio-sensor-proxy, so the proxy has
           # to come in through the glob above; check it afterwards instead of
@@ -495,22 +483,19 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
           sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
 
-          sudo install -Dm644 overlay/49-iio-sensor-proxy.rules \
-            "$ROOTFS_MOUNT/usr/share/polkit-1/rules.d/49-iio-sensor-proxy.rules"
-
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
-            rpm -q libssc iio-sensor-proxy sheng-sensors sheng-fedora-configs alsa-utils \
+            rpm -q libssc iio-sensor-proxy-ssc sheng-sensors sheng-fedora-configs alsa-utils \
               alsa-xiaomi-sheng sheng-devauth \
               xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
               xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
               xiaomi-sheng-fingerprint xiaomi-sheng-keyboard-backlight \
               fastrpc fastrpc-services
-            if rpm -q iio-sensor-proxy-ssc >/dev/null 2>&1; then
-              echo "::error::sheng-fedora-packages iio-sensor-proxy-ssc got installed"
+            if rpm -q iio-sensor-proxy >/dev/null 2>&1; then
+              echo "::error::Fedora official iio-sensor-proxy got installed"
               exit 1
             fi
-            test "$(rpm -q --qf %{VERSION} iio-sensor-proxy)" = "3.9"
+            test "$(rpm -q --qf %{VERSION} iio-sensor-proxy-ssc)" = "3.9"
             rpm -q sheng-fedora-configs | grep -q '1-5'
             readlink /usr/share/hexagon-dsp | grep -qx qcom
           '
@@ -523,8 +508,8 @@ jobs:
         run: |
           # The exclude above only covers the podman transaction. Every later
           # dnf run happens inside the chroot, so pin it in dnf.conf as well.
-          # The image ships pocketblue's SSC-enabled 3.9-1; Fedora's build has
-          # no SSC support, so an upgrade must never replace it.
+          # The image ships our SSC-enabled iio-sensor-proxy-ssc; Fedora's
+          # build has no SSC support, so an upgrade must never replace it.
           sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
           if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
             sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
