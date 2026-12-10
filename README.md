@@ -4,7 +4,17 @@
 
 > **Project Status**  
 > This project is still in its **early development stage**. Functionality may be incomplete and build results may contain unknown issues.  
+> **Project Status**  
+> This project is still in its **early development stage**. Functionality may be incomplete and build results may contain unknown issues.  
 > If you encounter any problems, please open an [Issue](https://github.com/mumuxiao722/fedora-sheng/issues).
+
+---
+
+> **Fedora 44 users: use the `fc44-sheng-packages` branch**  
+> That branch builds the image from
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
+> and is the recommended path for Fedora 44. `main` keeps the self-built
+> 44/45/rawhide setup.
 
 ---
 

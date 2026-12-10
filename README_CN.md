@@ -4,7 +4,16 @@
 
 > **项目状态**  
 > 本项目仍处于**早期开发阶段**，功能可能不完整，构建结果可能存在未知问题。  
+> **项目状态**  
+> 本项目仍处于**早期开发阶段**，功能可能不完整，构建结果可能存在未知问题。  
 > 如果遇到任何问题，请提交 [Issue](https://github.com/mumuxiao722/fedora-sheng/issues)。
+
+---
+
+> **Fedora 44 用户：请使用 `fc44-sheng-packages` 分支**  
+> 该分支基于
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
+> 构建镜像，是 Fedora 44 的推荐路径。`main` 继续保留 44/45/rawhide 的自建方案。
 
 ---
 
