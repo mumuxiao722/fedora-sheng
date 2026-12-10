@@ -8,6 +8,9 @@ name: Build Fedora RootFS
 env:
   SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
   SHENG_PACKAGES_TAG: sheng-afe0a62
+  # Packages we had to change ourselves (audio softdep, audio-init unmask).
+  SHENG_FIXES_REPO: mumuxiao722/sheng-fedora-packages
+  SHENG_FIXES_TAG: sheng-fixes
   # sheng-fedora-packages' iio-sensor-proxy-ssc only Provides
   # "iio-sensor-proxy(aarch-64)", which does NOT satisfy the bare
   # "Requires: iio-sensor-proxy" in gnome-settings-daemon.  Use pocketblue's
@@ -381,7 +384,6 @@ jobs:
             --pattern 'alsa-xiaomi-sheng-*.fc44.*.rpm' \
             --pattern 'libssc-*.fc44.*.rpm' \
             --pattern 'sheng-sensors-*.fc44.*.rpm' \
-            --pattern 'sheng-fedora-configs-*.fc44.*.rpm' \
             --pattern 'sheng-devauth-*.fc44.*.rpm' \
             --pattern 'xiaomi-charger-mode-*.fc44.*.rpm' \
             --pattern 'xiaomi-mipps-auth-*.fc44.*.rpm' \
@@ -395,7 +397,6 @@ jobs:
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
-            'rpms/sheng-fedora-configs-*.rpm' \
             'rpms/sheng-devauth-*.rpm' \
             'rpms/xiaomi-charger-mode-*.rpm' \
             'rpms/xiaomi-mipps-auth-*.rpm' \
@@ -411,6 +412,16 @@ jobs:
             compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
               || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
           fi
+
+          # sheng-fedora-configs comes from our fork: audio softdep in
+          # modprobe.d, alsa-utils dependency and the audio-init unmask.
+          gh release download "$SHENG_FIXES_TAG" \
+            --repo "$SHENG_FIXES_REPO" \
+            --pattern 'sheng-fedora-configs-*.rpm' \
+            --dir rpms/ \
+            --clobber
+          compgen -G 'rpms/sheng-fedora-configs-*.rpm' >/dev/null \
+            || { echo "::error::no sheng-fedora-configs RPM downloaded"; exit 1; }
 
           # Interim SSC-enabled proxy (see POCKETBLUE_IIO_URL) plus the polkit
           # rule that lets the wheel group claim sensors without auth.
@@ -648,7 +659,7 @@ jobs:
 
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
-            rpm -q libssc iio-sensor-proxy sheng-sensors sheng-fedora-configs \
+            rpm -q libssc iio-sensor-proxy sheng-sensors sheng-fedora-configs alsa-utils \
               alsa-xiaomi-sheng sheng-devauth \
               xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
               xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
@@ -659,6 +670,7 @@ jobs:
               exit 1
             fi
             test "$(rpm -q --qf %{VERSION} iio-sensor-proxy)" = "3.9"
+            rpm -q sheng-fedora-configs | grep -q '1-5'
             readlink /usr/share/hexagon-dsp | grep -qx qcom
           '
 
