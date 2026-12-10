@@ -182,12 +182,6 @@ fastboot reboot
 2. **随机崩溃回到 GDM** – GNOME Mobile 可能会随机崩溃并返回 GDM 登录界面。这是上游问题，在 Debian 上也可复现。
 3. **GDM 密码输入框不可见** – GDM 登录界面的密码输入框可能显示为空白，但实际可以输入。这也是上游问题，在 Debian 上同样存在。
 
-### KDE Plasma Mobile
-
-1. **Plasma Mobile 在 Fedora 44、45 和 rawhide 上崩溃** – 桌面启动时崩溃。目前没有任何受支持的版本确认可用。
-2. **部分移动 UI 仍可访问** – 即使桌面崩溃，部分移动 shell 组件仍可正常工作：首次启动引导、锁屏密码输入、以及电源菜单（关机/重启/注销）。
-3. 我已将 SDDM 替换为 `plasma-login-manager`（SDDM 在 Fedora 上已弃用）。这**可能**解决 Plasma Mobile 崩溃的问题，但我**尚未测试**。欢迎反馈。
-
 ---
 
 ## 致谢
