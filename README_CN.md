@@ -8,6 +8,16 @@
 
 ---
 
+> **分支说明（`fc44-sheng-packages`）**  
+> 本分支只支持 **Fedora 44**，设备包全部来自
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
+> 的固定 Release。本仓库只保留 `xiaomi-sheng-keyboard-backlight` 一个 RPM；
+> `boot.img` 仍由本仓库生成，Plymouth 的 cmdline 自己控制。
+> 评估新包组合期间 `sheng-audio-init` 被 mask。
+> `main` 继续保留 44/45/rawhide 的自建方案。
+
+---
+
 ## 项目概述
 
 本项目使用 **GitHub Actions** 自动构建适用于小米平板 6S Pro (sheng) 的 Fedora 根文件系统，提供可刷入的 `rootfs.img` 和 `boot.img`。  
