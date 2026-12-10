@@ -147,156 +147,23 @@ on:
 
       kernel_source:
         description: |
-          Kernel Source:
-          - sheng-packages: Use kernel-sm8550 from GhfunNiHe/sheng-fedora-packages
-          - custom_build: Build from source with this repo's kernel-sheng.spec
+          Kernel source:
+          - sheng-packages: kernel-sm8550 RPM from GhfunNiHe's release
+          - own: kernel-sheng.zip from a release of this repo (fork his repo
+            and change kernel-sm8550.spec there to build your own kernel)
         type: choice
         options:
           - 'sheng-packages'
-          - 'custom_build'
+          - 'own'
         default: 'sheng-packages'
 
-      kernel_repo:
-        description: 'Kernel Repo URL (only when kernel_source=custom_build)'
-        type: string
-        required: false
-        default: 'https://github.com/ianchb/sm8550-mainline'
-
       kernel_branch:
-        description: 'Kernel branch or tag (only when kernel_source=custom_build)'
+        description: 'Release tag in this repo (only when kernel_source=own)'
         type: string
         required: false
         default: 'sheng-7.3.4'
 
-      kernel_config:
-        description: 'Kernel Config file path in repo (only when kernel_source=custom_build)'
-        type: string
-        required: false
-        default: 'sm8550.config'
-
 jobs:
-  # ==========================================================================
-  # Build Kernel
-  # ==========================================================================
-  build-kernel:
-    name: "Build Custom Kernel"
-    runs-on: ubuntu-24.04-arm
-    if: ${{ inputs.kernel_source == 'custom_build' }}
-
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CCACHE_COMPILERCHECK: content
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_NOHASHDIR: "true"
-      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime
-
-    steps:
-      - name: "Checkout Repo"
-        uses: actions/checkout@v7
-
-      - name: "Install Build Tools"
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential flex bison libssl-dev libelf-dev bc \
-            cpio kmod libncurses-dev rpm \
-            clang llvm lld ccache
-          echo "✓ Build tools installed"
-
-      - name: "Restore ccache"
-        id: kernel-cache-restore
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ github.workspace }}/.ccache
-          key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: "Reset ccache stats"
-        run: ccache -z
-
-      - name: "Clone Kernel Source"
-        run: |
-          git clone "${{ inputs.kernel_repo }}" \
-            --branch "${{ inputs.kernel_branch }}" \
-            --depth 1 \
-            linux
-          echo "✓ Kernel source cloned"
-
-      - name: "Build Kernel"
-        id: build
-        run: |
-          cd linux
-          cp "${{ github.workspace }}/${{ inputs.kernel_config }}" .config
-
-          export CC="ccache clang"
-          export CXX="ccache clang++"
-
-          make -j$(nproc) ARCH=arm64 LLVM=1
-
-          KVER="$(make kernelrelease -s)"
-          echo "kernel_version=$KVER" >> $GITHUB_OUTPUT
-          echo "  Kernel version: $KVER"
-
-          make -j$(nproc) ARCH=arm64 LLVM=1 \
-            INSTALL_MOD_PATH="${{ github.workspace }}/kernel-staging" \
-            modules_install
-
-          echo "✓ Kernel build complete"
-
-          mkdir -p "${{ github.workspace }}/kernel-staging/boot"
-          install -Dm644 arch/arm64/boot/Image.gz \
-            "${{ github.workspace }}/kernel-staging/boot/Image.gz"
-          install -Dm644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb \
-            "${{ github.workspace }}/kernel-staging/boot/sm8550-xiaomi-sheng.dtb"
-          install -Dm644 .config \
-            "${{ github.workspace }}/kernel-staging/boot/config-${KVER}"
-
-          cd "${{ github.workspace }}"
-          cat linux/arch/arm64/boot/Image.gz \
-              linux/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb \
-            > Image.gz-dtb_sheng
-          cp Image.gz-dtb_sheng "${{ github.workspace }}/kernel-staging/boot/"
-
-      - name: "Package Kernel RPM"
-        run: |
-          KREL="${{ inputs.kernel_branch }}"
-          KREL="${KREL#*-}"
-          TOPDIR="${{ github.workspace }}/rpmbuild"
-          mkdir -p "$TOPDIR"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-
-          cp rpms/kernel-sheng.spec "$TOPDIR/SPECS/kernel-sheng.spec"
-
-          cd "${{ github.workspace }}/kernel-staging"
-          mkdir -p "kernel-sheng-${KREL}"
-          mv boot lib "kernel-sheng-${KREL}/"
-          tar -czf "$TOPDIR/SOURCES/kernel-sheng-${KREL}.tar.gz" "kernel-sheng-${KREL}"
-
-          cd "$TOPDIR"
-          rpmbuild --define "_topdir $TOPDIR" \
-                   --define "_kernel_version ${KREL}" \
-                   --define "_kernel_repo ${{ inputs.kernel_repo }}" \
-                   --define "_kernel_config ${{ github.workspace }}/${{ inputs.kernel_config }}" \
-                   --nodeps -ba SPECS/kernel-sheng.spec
-          echo "✓ Kernel RPM packaged (${KREL})"
-          ls -la RPMS/aarch64/
-
-      - name: "Upload Kernel Artifact"
-        uses: actions/upload-artifact@v7
-        with:
-          name: kernel-sheng
-          path: rpmbuild/RPMS/aarch64/kernel-sheng-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Save ccache"
-        if: ${{ always() && steps.kernel-cache-restore.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ github.workspace }}/.ccache
-          key: ${{ steps.kernel-cache-restore.outputs.cache-primary-key }}
-
   # ==========================================================================
   # Build the one RPM that sheng-fedora-packages does not ship
   # ==========================================================================
@@ -336,8 +203,8 @@ jobs:
   build-rootfs:
     name: "Build Fedora RootFS"
     runs-on: ubuntu-24.04-arm
-    needs: [build-rpms, build-kernel]
-    if: ${{ !cancelled() && needs.build-rpms.result == 'success' && (needs.build-kernel.result == 'success' || needs.build-kernel.result == 'skipped') }}
+    needs: build-rpms
+    if: ${{ !cancelled() && needs.build-rpms.result == 'success' }}
 
     env:
       ROOTFS_MOUNT: /mnt/rootfs
@@ -370,8 +237,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          # kernel-sm8550 is only needed when kernel_source=sheng-packages; a
-          # custom build supplies kernel-sheng as an artifact instead.
+          # kernel-sm8550 is only needed when kernel_source=sheng-packages;
+          # kernel_source=own supplies kernel-sheng from our own release.
           if [[ "${{ inputs.kernel_source }}" == "sheng-packages" ]]; then
             KERNEL_PATTERN=(--pattern 'kernel-sm8550-*.fc44.*.rpm')
           else
@@ -512,12 +379,42 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
-      - name: "Download Kernel Artifact (custom_build)"
-        if: ${{ inputs.kernel_source == 'custom_build' }}
-        uses: actions/download-artifact@v8
-        with:
-          name: kernel-sheng
-          path: rpms/
+      - name: "Download own kernel release (own)"
+        if: ${{ inputs.kernel_source == 'own' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download "${{ inputs.kernel_branch }}" \
+            --repo "${{ github.repository }}" \
+            --pattern "kernel-sheng.zip" \
+            --dir rpms/ \
+            --clobber
+          cd rpms && unzip -o kernel-sheng.zip && rm -f kernel-sheng.zip && cd ..
+          compgen -G 'rpms/kernel-sheng-*.rpm' >/dev/null \
+            || { echo "::error::no kernel-sheng RPM in kernel-sheng.zip"; exit 1; }
+          echo "✓ own kernel downloaded (${{ inputs.kernel_branch }})"
+
+      # Non-Plymouth builds use the prebuilt boot image, which already has the
+      # right cmdline for single/dual boot.  Plymouth or a custom partition
+      # still need our own mkbootimg pass.
+      - name: "Download prebuilt boot image (no Plymouth)"
+        if: ${{ inputs.quiet_boot == false && inputs.kernel_source == 'sheng-packages' && (inputs.boot_mode == 'single (userdata)' || inputs.boot_mode == 'dual (linux)') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          case "${{ inputs.boot_mode }}" in
+            'single (userdata)') BOOT_ASSET=boot_sheng_singleboot.img ;;
+            'dual (linux)')      BOOT_ASSET=boot_sheng_dualboot.img ;;
+          esac
+          gh release download "$SHENG_PACKAGES_TAG" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --pattern "$BOOT_ASSET" \
+            --dir . \
+            --clobber
+          mv "$BOOT_ASSET" prebuilt-boot.img
+          ls -l prebuilt-boot.img
+          echo "✓ using $BOOT_ASSET from the sheng-packages release"
 
       - name: "Parse Partition Label"
         id: partition
@@ -565,19 +462,14 @@ jobs:
       - name: "Parse Kernel Source"
         id: kernel
         run: |
-          if [[ "${{ inputs.kernel_source }}" == "custom_build" ]]; then
-            echo "name=custom" >> $GITHUB_OUTPUT
-          else
-            echo "name=sheng-packages" >> $GITHUB_OUTPUT
-          fi
+          case "${{ inputs.kernel_source }}" in
+            own) echo "name=own" >> $GITHUB_OUTPUT ;;
+            *)            echo "name=sheng-packages" >> $GITHUB_OUTPUT ;;
+          esac
           echo "✓ Kernel source name set"
 
       - name: "Verify Arguments"
         run: |
-          if [ "${{ inputs.boot_mode }}" = "custom" ] && [ "${{ inputs.kernel_source }}" != "custom_build" ]; then
-            echo "::error::Custom boot mode requires kernel_source=custom_build"
-            exit 1
-          fi
           if [ "${{ inputs.boot_mode }}" = "custom" ] && [ -z "${{ inputs.custom_partition }}" ]; then
             echo "::error::Custom boot mode requires custom_partition to be set"
             exit 1
@@ -675,7 +567,7 @@ jobs:
           '
 
           KERNEL_PKG="kernel-sm8550"
-          if [[ "${{ inputs.kernel_source }}" == "custom_build" ]]; then
+          if [[ "${{ inputs.kernel_source }}" == "own" ]]; then
             KERNEL_PKG="kernel-sheng"
           fi
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
@@ -984,12 +876,16 @@ jobs:
 
       - name: "Generate boot.img"
         run: |
-          # boot.img is built here, from the kernel that ends up in the rootfs,
-          # so the cmdline below (quiet / splash / plymouth) and the kernel
-          # choice stay independent of the package source.
-          # Do not replace this with GhfunNiHe/sheng-fedora-packages'
-          # boot_sheng_*.img: repacking their image for a different cmdline is
-          # exactly the problem this step avoids.
+          # Non-Plymouth builds already downloaded the prebuilt boot image,
+          # which carries the right cmdline for single/dual boot.  Everything
+          # else (Plymouth, custom partition, own kernel) is packed here
+          # so the cmdline and the kernel image match the rootfs.
+          if [ -f prebuilt-boot.img ]; then
+            cp prebuilt-boot.img boot.img
+            echo "✓ boot.img taken from the sheng-packages release"
+            exit 0
+          fi
+
           PARTITION="${{ steps.partition.outputs.label }}"
           CMDLINE="root=PARTLABEL=$PARTITION"
 

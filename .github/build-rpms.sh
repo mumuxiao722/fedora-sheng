@@ -29,7 +29,7 @@ tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-keyboard-backlight-1.0.tar.gz 
 echo "✓ Source tarball created"
 
 # Build RPM
-cd /workspace/rpms
+cd /workspace
 export RPM_TOPDIR=/workspace/rpmbuild
 
 echo "=== Building xiaomi-sheng-keyboard-backlight ==="
