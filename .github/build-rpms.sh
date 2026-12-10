@@ -1,144 +1,39 @@
 #!/bin/bash
 # Copyright (C) 2026 mumuxiao722 <zy349931@163.com>
 # Licensed under the GPL-3.0-or-later. See LICENSE for details.
+#
+# Every device package except xiaomi-sheng-keyboard-backlight comes from
+# GhfunNiHe/sheng-fedora-packages.  The backlight helper is not packaged
+# there, so it is the only RPM still built here.
 set -e
 
 FEDORA_VERSION="${1:-44}"
-FIRMWARE_REPO="${FIRMWARE_REPO:-https://github.com/ianchb/sheng-firmware}"
-FIRMWARE_BRANCH="${FIRMWARE_BRANCH:-master}"
 
 echo "=== Building RPMs in Fedora ${FEDORA_VERSION} ==="
-echo "  Firmware: ${FIRMWARE_REPO} @ ${FIRMWARE_BRANCH}"
 
 # Install build dependencies
-dnf install -y fedora-repos
-dnf install -y \
-  rpm-build gcc gcc-c++ make autoconf automake libtool \
-  meson ninja-build pkg-config git \
-  glib2-devel libqmi-devel libmbim-devel libyaml-devel libbsd-devel \
-  protobuf-c-devel protobuf-c-compiler protobuf-compiler python3-devel \
-  polkit-devel libgudev-devel systemd systemd-devel systemd-rpm-macros
-
-# Verify critical deps
-rpm -q libqmi-devel libbsd-devel libyaml-devel protobuf-c-devel python3-devel glib2-devel polkit-devel libgudev-devel systemd-devel
-echo "✓ Build dependencies verified"
+dnf install -y rpm-build gcc gcc-c++ make pkg-config git glib2-devel
 
 # Set up rpmbuild directory in workspace
 mkdir -p /workspace/rpmbuild/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
 
-# Clone source repos to /tmp
+# Clone source repo to /tmp
 cd /tmp
-
-git clone --depth 1 --branch "$FIRMWARE_BRANCH" "$FIRMWARE_REPO" sheng-firmware
-git clone --depth 1 https://github.com/ianchb/sheng_devauth.git sheng-devauth-src
-git clone --depth 1 --branch 0.21 https://github.com/ianchb/xiaomi-mipps-auth.git
-git clone --depth 1 --branch 0.20 https://github.com/ianchb/xiaomi-charger-mode.git
-git clone --depth 1 --branch v0.3.9 https://github.com/ianchb/xiaomi-sheng-thp.git
-git clone --depth 1 --branch v0.2.3 https://github.com/ianchb/xiaomi-pen-status.git
-git clone --depth 1 --branch v0.2.0 https://github.com/ianchb/xiaomi-sheng-keyboard-helper.git
-git clone --depth 1 --branch v0.1.4 https://github.com/ianchb/xiaomi-sheng-fingerprint.git
 git clone --depth 1 https://github.com/slhssb/xiaomi-sheng-keyboard-backlight.git
+echo "✓ Source repo cloned"
 
-git clone --depth 1 --sparse https://github.com/ianchb/debian-sheng.git debian-sheng
-cd debian-sheng
-git sparse-checkout set alsa-xiaomi-sheng
-cd /tmp
-
-# libssc, iio-sensor-proxy-ssc, sheng-sensors and fastrpc are not built here
-# any more: they come from GhfunNiHe/sheng-fedora-packages (fc44) and Fedora's
-# own fastrpc / fastrpc-services.  libssc is the only one still needed at build
-# time, as a BuildRequires for xiaomi-sheng-thp.
-
-echo "✓ Source repos cloned"
-
-# Create source tarballs
-cd /tmp
-
-mv sheng-firmware sheng-firmware-1.0
-tar -czf /workspace/rpmbuild/SOURCES/firmware-xiaomi-sheng-1.0.tar.gz sheng-firmware-1.0/
-
-mv sheng-devauth-src sheng_devauth-1.0
-tar -czf /workspace/rpmbuild/SOURCES/sheng-devauth-1.0.tar.gz sheng_devauth-1.0/
-mv sheng_devauth-1.0 sheng-devauth-src
-
-mv xiaomi-mipps-auth xiaomi-mipps-auth-0.21
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-mipps-auth-0.21.tar.gz xiaomi-mipps-auth-0.21/
-
-mv xiaomi-charger-mode xiaomi-charger-mode-0.20
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-charger-mode-0.20.tar.gz xiaomi-charger-mode-0.20/
-
-mv xiaomi-sheng-thp xiaomi-sheng-thp-0.3.9
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-thp-0.3.9.tar.gz xiaomi-sheng-thp-0.3.9/
-
-mv xiaomi-pen-status xiaomi-pen-status-0.2.3
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-pen-status-0.2.3.tar.gz xiaomi-pen-status-0.2.3/
-
+# Create source tarball
 mv xiaomi-sheng-keyboard-backlight xiaomi-sheng-keyboard-backlight-1.0
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-keyboard-backlight-1.0.tar.gz xiaomi-sheng-keyboard-backlight-1.0/
+tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-keyboard-backlight-1.0.tar.gz \
+  xiaomi-sheng-keyboard-backlight-1.0/
+echo "✓ Source tarball created"
 
-mv xiaomi-sheng-keyboard-helper xiaomi-sheng-keyboard-helper-0.2.0
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-keyboard-helper-0.2.0.tar.gz xiaomi-sheng-keyboard-helper-0.2.0/
-
-mv xiaomi-sheng-fingerprint xiaomi-sheng-fingerprint-0.1.4
-tar -czf /workspace/rpmbuild/SOURCES/xiaomi-sheng-fingerprint-0.1.4.tar.gz xiaomi-sheng-fingerprint-0.1.4/
-
-cd /tmp
-
-cp -r /tmp/debian-sheng/alsa-xiaomi-sheng /workspace/alsa-xiaomi-sheng
-cd /workspace/alsa-xiaomi-sheng
-tar -czf /workspace/rpmbuild/SOURCES/alsa-xiaomi-sheng-1.0.tar.gz .
-cd /tmp
-
-# sheng-audio-fix is intentionally not built on this branch: the new
-# sensor/DSP stack is being evaluated without the audio bring-up script.
-# The payload stays at .github/audio-fix/ and rpms/sheng-audio-fix.spec.
-
-# Copy special source files (Source1, Patch0, etc.)
-cp /workspace/patches/sheng-devauth.service /workspace/rpmbuild/SOURCES/
-cp /workspace/patches/sheng-devauth.service.d-qtee.conf /workspace/rpmbuild/SOURCES/
-
-echo "✓ Source tarballs created"
-
-# Build RPMs
+# Build RPM
 cd /workspace/rpms
 export RPM_TOPDIR=/workspace/rpmbuild
 
-# libssc comes from sheng-fedora-packages; install it so xiaomi-sheng-thp can
-# find the headers and libssc.so at build time (its BuildRequires is libssc).
-echo "=== Installing libssc from sheng-fedora-packages ==="
-dnf install -y /workspace/external-rpms/libssc-*.rpm
-
-echo "=== Building xiaomi-sheng-thp ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-thp.spec
-
-echo "=== Building xiaomi-sheng-keyboard-helper ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-keyboard-helper.spec
-
-echo "=== Building firmware-xiaomi-sheng ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba firmware-xiaomi-sheng.spec
-
-echo "=== Building sheng-devauth ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba sheng-devauth.spec
-
-echo "=== Building xiaomi-mipps-auth ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-mipps-auth.spec
-
-echo "=== Building xiaomi-charger-mode ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-charger-mode.spec
-
 echo "=== Building xiaomi-sheng-keyboard-backlight ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-keyboard-backlight.spec
-
-echo "=== Building alsa-xiaomi-sheng ==="
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba alsa-xiaomi-sheng.spec
-
-echo "=== Building xiaomi-pen-status ==="
-  dnf install -y qt6-qtbase-devel qt6-qtsvg-devel qt6-qtnetworkauth-devel qt6-qtbase-private-devel
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-pen-status.spec
-
-echo "=== Building xiaomi-sheng-fingerprint ==="
-  dnf install -y meson ninja-build glib2-devel libgusb-devel patchelf binutils curl tar xz
-rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-fingerprint.spec
 
 echo "✓ RPM build complete"
 ls -la /workspace/rpmbuild/RPMS/
