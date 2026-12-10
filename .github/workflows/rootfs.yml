@@ -451,7 +451,6 @@ jobs:
               iw \
               lm_sensors \
               wireless-regdb \
-              qbootctl \
               glib2 \
               libqmi \
               libmbim \
@@ -495,7 +494,7 @@ jobs:
               exit 1
             fi
             test "$(rpm -q --qf %{VERSION} iio-sensor-proxy-ssc)" = "3.9"
-            rpm -q sheng-fedora-configs | grep -q '1-5'
+            rpm -q sheng-fedora-configs | grep -q '1-6'
             rpm -q alsa-xiaomi-sheng | grep -q '1.0-3'
             readlink /usr/share/hexagon-dsp | grep -qx qcom
           '
