@@ -771,11 +771,6 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
           echo "✓ Services enabled"
 
-      - name: "Enable sheng-gnome-fix (GNOME auto-rotation + power key)"
-        if: ${{ inputs.desktop == 'GNOME' }}
-        run: |
-          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-fake-tablet-mode.service sheng-power-key-toggle.service
-
       - name: "Configure sudo"
         run: |
           echo "%wheel ALL=(ALL:ALL) ALL" | sudo tee "$ROOTFS_MOUNT/etc/sudoers.d/wheel"
