@@ -81,7 +81,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 | Parameter | U-Boot workflow | Difference |
 |-----------|-----------------|------------|
-| **Quiet Boot** | `on` / `off` / `all` | `all` writes two menu entries, `sheng` (quiet) and `sheng-verbose`; `on`/`off` write one. The regular workflow keeps the `true` / `false` boolean because `boot.img` has no menu. |
+| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. The regular workflow keeps the `true` / `false` boolean because `boot.img` has no menu. |
 | **Boot mode** | `single (userdata)` / `dual (linux)` | The U-Boot image must match: `uboot-userdata.img` for single, `uboot-linux.img` for dual. |
 | **Outputs** | `rootfs.img` + `uboot-*.img` | No `boot.img`; the U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
 | **Kernel updates** | `dnf upgrade` | `/boot/sheng/vmlinuz` and `sheng.dtb` update in place; `extlinux.conf` stays untouched. |

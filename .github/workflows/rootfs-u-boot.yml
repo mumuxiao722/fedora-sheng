@@ -110,13 +110,13 @@ on:
         default: ''
 
       quiet_boot:
-        description: 'Boot verbosity: on = quiet + Plymouth, off = verbose, all = both entries in the U-Boot menu'
+        description: 'Boot verbosity: off = verbose (default), on = quiet + Plymouth, all = quiet first and verbose second in the U-Boot menu'
         type: choice
         options:
           - on
           - off
           - all
-        default: 'all'
+        default: 'off'
 
       plymouth_theme:
         description: 'Plymouth theme (requires quiet_boot=on or all). Default = spinner for GNOME and Denial, breeze for KDE'
@@ -593,42 +593,68 @@ jobs:
           fi
           echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
 
-      - name: "Write U-Boot extlinux"
+      - name: "Adjust U-Boot extlinux"
         run: |
           ROOT_SPEC="PARTLABEL=${{ steps.partition.outputs.label }}"
-          QUIET_EXTRAS=""
-          if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
-            QUIET_EXTRAS="quiet splash plymouth.ignore-serial-consoles fbcon=map=1"
-          fi
+          EXTLINUX="$ROOTFS_MOUNT/boot/extlinux/extlinux.conf"
+          QUIET="quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
           LABEL0="Fedora (sheng)"
           if [[ "${{ steps.quiet.outputs.enabled }}" != "true" ]]; then
             LABEL0="Fedora (sheng, verbose)"
           fi
-          TAIL="systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256"
-          sudo mkdir -p "$ROOTFS_MOUNT/boot/extlinux"
-          {
-            echo "timeout 3"
-            echo "default sheng"
-            echo
-            echo "label sheng"
-            echo "    menu label $LABEL0"
-            echo "    kernel ../sheng/vmlinuz"
-            echo "    fdt ../sheng/sheng.dtb"
-            echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $QUIET_EXTRAS $TAIL"
-            if [[ "${{ inputs.quiet_boot }}" == "all" && "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
-              echo
-              echo "label sheng-verbose"
-              echo "    menu label Fedora (sheng, verbose)"
-              echo "    kernel ../sheng/vmlinuz"
-              echo "    fdt ../sheng/sheng.dtb"
-              echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $TAIL"
-            fi
-          } | sudo tee "$ROOTFS_MOUNT/boot/extlinux/extlinux.conf" > /dev/null
+
+          # kernel-sm8550 creates a verbose fallback on first install.  Keep it
+          # for quiet_boot=off; forks that do not create one get the same entry
+          # written here so the image still boots.
+          if [ ! -f "$EXTLINUX" ]; then
+            sudo mkdir -p "$ROOTFS_MOUNT/boot/extlinux"
+            printf 'timeout 3\ndefault sheng\n\nlabel sheng\n    menu label Fedora (sheng)\n    kernel ../sheng/vmlinuz\n    fdt ../sheng/sheng.dtb\n    append root=%s rootwait rw console=tty0 systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256\n' \
+              "$ROOT_SPEC" | sudo tee "$EXTLINUX" > /dev/null
+            echo "✓ created verbose extlinux fallback"
+          fi
+
+          if [[ "${{ steps.quiet.outputs.enabled }}" != "true" ]]; then
+            echo "✓ extlinux: verbose fallback left untouched"
+          else
+            case "${{ inputs.quiet_boot }}" in
+              on)
+                sudo sed -i "/^[[:space:]]*append / s|\$| $QUIET|" "$EXTLINUX"
+                echo "✓ extlinux: single quiet entry"
+                ;;
+              all)
+                APPEND=$(grep -m1 '^[[:space:]]*append ' "$EXTLINUX")
+                [ -n "$APPEND" ] || { echo "::error::no append line in extlinux.conf"; exit 1; }
+                # Keep the package's verbose entry as the second one, and put a
+                # quiet entry in front so the menu reads quiet, then verbose.
+                sudo sed -i -e 's/^label sheng$/label sheng-verbose/' \
+                  -e '/^[[:space:]]*menu label Fedora (sheng)$/ s/Fedora (sheng)/Fedora (sheng, verbose)/' \
+                  "$EXTLINUX"
+                BLOCK=$(mktemp)
+                {
+                  echo "label sheng"
+                  echo "    menu label Fedora (sheng)"
+                  echo "    kernel ../sheng/vmlinuz"
+                  echo "    fdt ../sheng/sheng.dtb"
+                  echo "    ${APPEND} ${QUIET}"
+                  echo
+                } > "$BLOCK"
+                awk 'FNR==NR { block = block $0 "\n"; next }
+                     /^label sheng-verbose$/ { printf "%s", block }
+                     { print }' "$BLOCK" "$EXTLINUX" | sudo tee "$EXTLINUX.new" > /dev/null
+                sudo mv "$EXTLINUX.new" "$EXTLINUX"
+                sudo chmod 0644 "$EXTLINUX"
+                rm -f "$BLOCK"
+                echo "✓ extlinux: quiet entry first, verbose second"
+                ;;
+              *)
+                echo "✓ extlinux: verbose fallback left untouched"
+                ;;
+            esac
+          fi
 
           # U-Boot's built-in menu boots the default extlinux label directly,
           # so the verbose entry would never be reachable.  bootcmd imports
-          # this file from /boot before showing the menu, and
-          # pxe_label_override selects which extlinux label to boot.
+          # this file from /boot and pxe_label_override selects the label.
           {
             echo "bootmenu_0=$LABEL0=setenv pxe_label_override sheng; run bootlinux"
             if [[ "${{ inputs.quiet_boot }}" == "all" && "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
@@ -638,7 +664,7 @@ jobs:
               echo "bootmenu_1=Reboot to fastboot (bootloader)=run rebootfastboot"
             fi
           } | sudo tee "$ROOTFS_MOUNT/boot/sheng-bootmenu.env" > /dev/null
-          echo "✓ U-Boot extlinux written (quiet=${{ inputs.quiet_boot }}, enabled=${{ steps.quiet.outputs.enabled }})"
+          echo "✓ U-Boot extlinux ready (quiet=${{ inputs.quiet_boot }})"
 
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}
