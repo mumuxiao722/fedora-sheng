@@ -1,0 +1,977 @@
+# Copyright (C) 2026 mumuxiao722 <zy349931@163.com>
+# Licensed under the GPL-3.0-or-later. See LICENSE for details.
+
+name: Build Fedora RootFS (U-Boot)
+
+# Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
+# of being built here.  Keep the pin in one place: both jobs read these.
+env:
+  SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
+
+permissions:
+  contents: read
+
+on:
+  workflow_dispatch:
+    inputs:
+      fedora_version:
+        description: 'Fedora Version'
+        type: choice
+        options:
+          - 44
+          - 45
+          - rawhide
+        default: '45'
+
+      desktop:
+        description: 'server = no DE. ⚠️ Denial has no default terminal or IME: add them via extra_packages'
+        type: choice
+        options:
+          - 'GNOME'
+          - 'KDE Plasma'
+          - 'Denial'
+          - 'server'
+        default: 'GNOME'
+
+      gnome_mobile:
+        description: 'GNOME Mobile (installs @mobility/gnome-mobile COPR automatically)'
+        type: boolean
+        default: false
+
+      plasma_mobile:
+        description: 'Plasma Mobile shell (Desktop = KDE Plasma only)'
+        type: boolean
+        default: false
+
+      denial_mobile:
+        description: 'Denial Mobile mode (Desktop = Denial only)'
+        type: boolean
+        default: true
+      denial_plugins:
+        description: 'Denial plugin manager (Desktop = Denial only)'
+        type: boolean
+        default: false
+
+      autologin:
+        description: 'Autologin'
+        type: boolean
+        default: true
+
+      username:
+        description: 'Username'
+        type: string
+        default: 'username'
+
+      hostname:
+        description: 'Hostname'
+        type: string
+        default: 'xiaomi-sheng'
+
+      language:
+        description: 'System language'
+        type: choice
+        options:
+          - 'None (C.UTF-8)'
+          - 'en_US.UTF-8'
+          - 'zh_CN.UTF-8'
+          - 'zh_TW.UTF-8'
+          - 'ja_JP.UTF-8'
+          - 'ko_KR.UTF-8'
+          - 'de_DE.UTF-8'
+          - 'fr_FR.UTF-8'
+          - 'es_ES.UTF-8'
+          - 'ru_RU.UTF-8'
+        default: 'None (C.UTF-8)'
+
+      extra_packages:
+        description: 'Extra packages to install (space-separated)'
+        type: string
+        required: false
+        default: ''
+
+      boot_mode:
+        description: |
+          Boot mode:
+          - single: Boot from partition "userdata"
+          - dual: Boot from partition "linux"
+          - custom: Boot from custom partition
+        type: choice
+        options:
+          - 'single (userdata)'
+          - 'dual (linux)'
+          - 'custom'
+        default: 'dual (linux)'
+
+      custom_partition:
+        description: 'Custom partition (required when boot_mode=custom)'
+        type: string
+        required: false
+        default: ''
+
+      quiet_boot:
+        description: 'Enable Plymouth splash and quiet boot'
+        type: boolean
+        default: true
+
+      plymouth_theme:
+        description: 'Plymouth theme (requires quiet_boot=true). Default = spinner for GNOME and Denial, breeze for KDE'
+        type: choice
+        options:
+          - 'default'
+          - 'none'
+          - 'plymouth-theme-charge'
+          - 'plymouth-theme-breeze'
+          - 'plymouth-theme-spinner'
+          - 'plymouth-theme-spinfinity'
+          - 'plymouth-theme-solar'
+          - 'plymouth-theme-fade-in'
+        default: 'default'
+
+jobs:
+  # ==========================================================================
+  # Build the one RPM that sheng-fedora-packages does not ship
+  # ==========================================================================
+  build-rpms:
+    name: "Build Keyboard Backlight RPM"
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
+
+    steps:
+      - name: "Checkout Repo"
+        uses: actions/checkout@v7
+
+      - name: "Build RPM in Fedora Container"
+        run: |
+          FEDORA_VERSION=${{ inputs.fedora_version }}
+          echo "RPM_SUFFIX=fc${FEDORA_VERSION}" >> $GITHUB_ENV
+
+          podman pull registry.fedoraproject.org/fedora:${FEDORA_VERSION}
+
+          podman run --rm \
+            -v "${{ github.workspace }}:/workspace" \
+            -w /workspace \
+            registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
+            bash /workspace/.github/build-rpms.sh "${FEDORA_VERSION}"
+
+      - name: "Upload xiaomi-sheng-keyboard-backlight RPM"
+        uses: actions/upload-artifact@v7
+        with:
+          name: xiaomi-sheng-keyboard-backlight-rpm-${{ env.RPM_SUFFIX }}
+          path: rpmbuild/RPMS/noarch/xiaomi-sheng-keyboard-backlight-*.rpm
+          retention-days: 3
+          if-no-files-found: error
+
+
+  # ==========================================================================
+  # Build RootFS
+  # ==========================================================================
+  build-rootfs:
+    name: "Build Fedora RootFS"
+    runs-on: ubuntu-24.04-arm
+    needs: build-rpms
+    if: ${{ !cancelled() && needs.build-rpms.result == 'success' }}
+    timeout-minutes: 60
+
+    env:
+      ROOTFS_MOUNT: /mnt/rootfs
+      IMAGE_SIZE: 10G
+
+    steps:
+      # Everything below takes minutes, so reject impossible input before
+      # touching the network or the mount.
+      - name: "Verify Arguments"
+        env:
+          FEDORA_VERSION: ${{ inputs.fedora_version }}
+          DESKTOP: ${{ inputs.desktop }}
+          GNOME_MOBILE: ${{ inputs.gnome_mobile }}
+          BOOT_MODE: ${{ inputs.boot_mode }}
+          CUSTOM_PARTITION: ${{ inputs.custom_partition }}
+          TARGET_USER: ${{ inputs.username }}
+          TARGET_HOSTNAME: ${{ inputs.hostname }}
+        run: |
+          set -euo pipefail
+
+          # These values end up in fstab, the kernel cmdline, /etc/hostname
+          # and useradd, so constrain them before they get there.
+          if [[ ! "$CUSTOM_PARTITION" =~ ^[A-Za-z0-9_-]*$ ]]; then
+            echo "::error::custom_partition may only contain letters, digits, '_' and '-'"
+            exit 1
+          fi
+          if [[ "$BOOT_MODE" == "custom" && -z "$CUSTOM_PARTITION" ]]; then
+            echo "::error::Custom boot mode requires custom_partition to be set"
+            exit 1
+          fi
+          if [[ ! "$TARGET_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+            echo "::error::invalid hostname: $TARGET_HOSTNAME"
+            exit 1
+          fi
+          if [[ ! "$TARGET_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+            echo "::error::invalid username: $TARGET_USER"
+            exit 1
+          fi
+
+          if [[ "$DESKTOP" == "GNOME" && "$GNOME_MOBILE" == "true" && "$FEDORA_VERSION" == "44" ]]; then
+            echo "::warning::The GNOME Mobile COPR has no fedora-44 chroot right now."
+            echo "::warning::Without it the install fails (no fallback); this starts working once the COPR publishes fedora-44."
+          fi
+          echo "✓ Arguments verified"
+
+      - name: "Checkout Repo"
+        uses: actions/checkout@v7
+
+      - name: "Install Build Tools"
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y tar xz-utils e2fsprogs dnf android-sdk-libsparse-utils
+          echo "✓ Build tools installed"
+
+      - name: "Download RPM Artifacts"
+        uses: actions/download-artifact@v8
+        with:
+          path: rpms/
+          merge-multiple: true
+
+      - name: "Resolve package release"
+        run: |
+          case "${{ inputs.fedora_version }}" in
+            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
+            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
+            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+          esac
+          echo "✓ package release resolved"
+
+      # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
+      # release tag is version-specific and resolved above.
+      #
+      # boot.img is always packed below with mkbootimg: its cmdline has to
+      # carry the SELinux LSM order until the kernel config lists selinux
+      # itself, so the release's prebuilt boot images are not used.
+      - name: "Download sheng-fedora-packages RPMs"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "$PKG_RELEASE" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --dir rpms/ \
+            --clobber \
+            --pattern 'alsa-xiaomi-sheng-*.rpm' \
+            --pattern 'libssc-*.rpm' \
+            --pattern 'sheng-sensors-*.rpm' \
+            --pattern 'sheng-fedora-configs-*.rpm' \
+            --pattern 'sheng-devauth-*.rpm' \
+            --pattern 'xiaomi-charger-mode-*.rpm' \
+            --pattern 'xiaomi-mipps-auth-*.rpm' \
+            --pattern 'xiaomi-pen-status-*.rpm' \
+            --pattern 'xiaomi-sheng-fingerprint-*.rpm' \
+            --pattern 'xiaomi-sheng-firmware-*.rpm' \
+            --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
+            --pattern 'xiaomi-sheng-thp-*.rpm' \
+            --pattern 'kernel-sm8550-*.rpm' \
+            --pattern 'libva-v4l2-iris-*.rpm'
+          for required in \
+            'rpms/alsa-xiaomi-sheng-*.rpm' \
+            'rpms/libssc-[0-9]*.rpm' \
+            'rpms/sheng-sensors-*.rpm' \
+            'rpms/sheng-fedora-configs-*.rpm' \
+            'rpms/sheng-devauth-*.rpm' \
+            'rpms/xiaomi-charger-mode-*.rpm' \
+            'rpms/xiaomi-mipps-auth-*.rpm' \
+            'rpms/xiaomi-pen-status-*.rpm' \
+            'rpms/xiaomi-sheng-fingerprint-*.rpm' \
+            'rpms/xiaomi-sheng-firmware-*.rpm' \
+            'rpms/xiaomi-sheng-keyboard-helper-*.rpm' \
+            'rpms/xiaomi-sheng-thp-*.rpm' \
+            'rpms/libva-v4l2-iris-*.rpm'; do
+            compgen -G "$required" >/dev/null \
+              || { echo "::error::no match for $required"; exit 1; }
+          done
+          compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
+            || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
+
+
+          ls -l rpms/*.rpm
+          echo "✓ sheng-fedora-packages RPMs downloaded ($PKG_RELEASE)"
+
+      - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
+        if: ${{ inputs.desktop == 'GNOME' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release download \
+            --repo mumuxiao722/sheng-gnome-fix \
+            --pattern 'sheng-gnome-fix-*.noarch.rpm' \
+            --dir rpms/ \
+            --clobber
+          echo "✓ sheng-gnome-fix RPM downloaded from sheng-gnome-fix Release"
+
+      - name: "Download Denial RPMs (from the latest upstream release)"
+        if: ${{ inputs.desktop == 'Denial' }}
+        run: |
+          set -euo pipefail
+          # Upstream marks every release as a prerelease, so
+          # releases/latest returns 404. Take the newest entry of the release
+          # list instead. A release without aarch64 RPMs fails below rather
+          # than silently falling back to an older one.
+          tag=$(gh api repos/denialwm/denial/releases --jq '.[0].tag_name')
+          [[ -n "$tag" ]] \
+            || { echo "::error::could not resolve the latest denial release"; exit 1; }
+          version="${tag#v}"
+          # The compositor and its engine arrive together because neither
+          # installs without the other; the plugin manager arrives apart
+          # because it is optional.
+          assets=(
+            "denial-${version}-1.aarch64.rpm"
+            "denial-flutter-engine-${version}-1.aarch64.rpm"
+          )
+          if [[ "${{ inputs.denial_plugins }}" == "true" ]]; then
+            assets+=("denial-plugin-manager-${version}-1.aarch64.rpm")
+          fi
+
+          mkdir -p rpms
+          for asset in "${assets[@]}"; do
+            curl --fail --location --silent --show-error \
+              --output "rpms/$asset" \
+              "https://github.com/denialwm/denial/releases/download/$tag/$asset"
+            curl --fail --location --silent --show-error \
+              --output "rpms/$asset.sig" \
+              "https://github.com/denialwm/denial/releases/download/$tag/$asset.sig"
+          done
+          ls -l rpms/denial*.rpm
+          # The engine installs the compositor's data directory, so a missing
+          # one of these only shows up much later as a broken session.
+          for required in 'rpms/denial-[0-9]*.rpm' 'rpms/denial-flutter-engine-*.rpm'; do
+            compgen -G "$required" >/dev/null \
+              || { echo "::error::no match for $required"; exit 1; }
+          done
+
+          # Upstream signs the release assets instead of embedding an RPM
+          # signature, so verify every download against the published key
+          # before dnf sees it.
+          export GNUPGHOME
+          GNUPGHOME=$(mktemp -d)
+          trap 'gpgconf --kill all; rm -rf -- "$GNUPGHOME"' EXIT
+          key="$RUNNER_TEMP/denial-repo-key.asc"
+          curl --fail --location --silent --show-error \
+            --output "$key" \
+            "https://github.com/denialwm/denial/releases/download/$tag/denial-repo-key.asc"
+          gpg --batch --import "$key"
+          expected=AE4108FA5E91E26BE0EE331E0F5B3AD16E023091
+          actual=$(gpg --batch --with-colons --list-keys |
+            awk -F: '$1=="fpr"{print $10; exit}')
+          [[ "$actual" == "$expected" ]] \
+            || { echo "::error::unexpected Denial signing key: $actual"; exit 1; }
+          for asset in "${assets[@]}"; do
+            gpg --batch --verify "rpms/$asset.sig" "rpms/$asset"
+          done
+          echo "✓ Denial RPMs ready ($tag, signatures verified)"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+
+      - name: "Parse Partition Label"
+        id: partition
+        env:
+          BOOT_MODE: ${{ inputs.boot_mode }}
+          CUSTOM_PARTITION: ${{ inputs.custom_partition }}
+        run: |
+          case "$BOOT_MODE" in
+            'single (userdata)') LABEL=userdata ;;
+            'dual (linux)')      LABEL=linux ;;
+            'custom')            LABEL="$CUSTOM_PARTITION" ;;
+          esac
+          printf 'label=%s\n' "$LABEL" >> "$GITHUB_OUTPUT"
+          echo "✓ Partition label set"
+
+      - name: "Parse DE Name"
+        id: de
+        run: |
+          case "${{ inputs.desktop }}" in
+            'GNOME')
+              if [ "${{ inputs.gnome_mobile }}" = "true" ]; then
+                echo "name=gnome-mobile" >> $GITHUB_OUTPUT
+              else
+                echo "name=gnome" >> $GITHUB_OUTPUT
+              fi
+              ;;
+            'KDE Plasma')
+              if [ "${{ inputs.plasma_mobile }}" = "true" ]; then
+                echo "name=kde-mobile" >> $GITHUB_OUTPUT
+              else
+                echo "name=kde" >> $GITHUB_OUTPUT
+              fi
+              ;;
+            'Denial')
+              echo "name=denial" >> $GITHUB_OUTPUT
+              ;;
+            'server')
+              echo "name=server" >> $GITHUB_OUTPUT
+              ;;
+          esac
+          echo "✓ DE name set"
+
+      - name: "Create RootFS Image"
+        run: |
+          truncate -s "$IMAGE_SIZE" rootfs.img
+          mkfs.ext4 rootfs.img
+          echo "✓ RootFS image created (${IMAGE_SIZE})"
+
+      - name: "Mount RootFS Image"
+        run: |
+          sudo mkdir -p "$ROOTFS_MOUNT"
+          sudo mount -o loop rootfs.img "$ROOTFS_MOUNT"
+          echo "✓ RootFS image mounted at $ROOTFS_MOUNT"
+
+      - name: "Install Fedora via DNF"
+        run: |
+          FEDORA_VERSION=${{ inputs.fedora_version }}
+          # The image ships pocketblue's SSC-enabled iio-sensor-proxy.  Fedora's
+          # package has the same name but no SSC support (and is newer on 45
+          # and rawhide), so keep it out of every transaction from the start.
+          sudo podman run --rm \
+            -v "/mnt/rootfs:/mnt/rootfs" \
+            registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
+            dnf \
+              --installroot=/mnt/rootfs \
+              --releasever=${FEDORA_VERSION} \
+              --use-host-config \
+              --setopt=install_weak_deps=False \
+              --setopt=tsflags=nodocs \
+              --exclude=iio-sensor-proxy \
+              install -y \
+              @core \
+              systemd systemd-sysv \
+              sudo curl \
+              NetworkManager NetworkManager-wifi NetworkManager-tui \
+              openssh-server \
+              wpa_supplicant dbus \
+              ca-certificates \
+              iw \
+              dnsmasq \
+              lm_sensors \
+              wireless-regdb \
+              glib2 \
+              libqmi \
+              libmbim \
+              polkit \
+              cracklib-dicts
+          echo "✓ DNF installroot complete"
+
+      - name: "Mount Virtual File Systems"
+        run: |
+          sudo mount --bind /dev "$ROOTFS_MOUNT/dev"
+          sudo mount --bind /dev/pts "$ROOTFS_MOUNT/dev/pts"
+          sudo mount -t proc proc "$ROOTFS_MOUNT/proc"
+          sudo mount -t sysfs sys "$ROOTFS_MOUNT/sys"
+          sudo rm -f "$ROOTFS_MOUNT/etc/resolv.conf"
+          sudo cp /etc/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
+          echo "✓ Virtual file systems mounted"
+
+      - name: "Write pocketblue COPR repo"
+        run: |
+          # Repo file generated once with `dnf copr enable pocketblue/common`
+          # in a Fedora container.  Writing it directly means no dnf plugins
+          # are needed; if plugins are present, the repo is simply active.
+          sudo tee "$ROOTFS_MOUNT/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:pocketblue:common.repo" > /dev/null <<'EOF'
+          [copr:copr.fedorainfracloud.org:pocketblue:common]
+          name=Copr repo for common owned by pocketblue
+          baseurl=https://download.copr.fedorainfracloud.org/results/pocketblue/common/fedora-$releasever-$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=https://download.copr.fedorainfracloud.org/results/pocketblue/common/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          EOF
+          echo "✓ pocketblue COPR repo written"
+
+      - name: "Install Custom RPMs"
+        run: |
+          # Every device RPM (sheng-fedora-packages), sheng-gnome-fix and
+          # denial are merged into rpms/.  iio-sensor-proxy comes from the
+          # pocketblue repo in the next steps.
+          cp rpms/*.rpm "$ROOTFS_MOUNT/tmp/"
+          sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
+          sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
+
+          sudo chroot "$ROOTFS_MOUNT" bash -c '
+            set -e
+            rpm -q libssc sheng-sensors sheng-fedora-configs alsa-utils \
+              alsa-xiaomi-sheng sheng-devauth \
+              xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
+              xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
+              xiaomi-sheng-fingerprint xiaomi-sheng-keyboard-backlight \
+              fastrpc fastrpc-services libva-v4l2-iris
+            if rpm -q iio-sensor-proxy-ssc >/dev/null 2>&1; then
+              echo "::error::iio-sensor-proxy-ssc should not be installed"
+              exit 1
+            fi
+            readlink /usr/share/hexagon-dsp | grep -qx qcom
+            # Version pins turn every upstream build into a CI failure, so
+            # check the payload the image actually relies on instead.
+            test -f /usr/share/alsa/ucm2/Xiaomi/sheng/Xiaomi-Pad6SPro.conf
+            test -f /usr/lib/systemd/system/sheng-audio-init.service
+            test -f /usr/lib/systemd/system/sheng-wlan.service
+          '
+
+          KERNEL_PKG="kernel-sm8550"
+          sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
+          echo "✓ Custom RPMs installed and verified"
+
+      - name: "Exclude Fedora's iio-sensor-proxy"
+        run: |
+          # Every repo section gets its own excludepkgs line; the helper is
+          # idempotent and appends instead of clobbering an existing value.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" iio-sensor-proxy
+          echo "✓ Fedora's iio-sensor-proxy excluded"
+
+      - name: "Install iio-sensor-proxy"
+        run: |
+          # Fedora's same-name package is excluded above, so this resolves to
+          # pocketblue's SSC-enabled build.
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y iio-sensor-proxy
+          sudo chroot "$ROOTFS_MOUNT" bash -c '
+            set -e
+            rpm -q iio-sensor-proxy
+            test -f /usr/lib/systemd/system/iio-sensor-proxy.service
+            test -f /usr/lib/udev/rules.d/80-iio-sensor-proxy.rules
+            # The Fedora build has no SSC support; only the pocketblue one
+            # links libssc, so this catches a silent fallback to it.
+            rpm -q --requires iio-sensor-proxy | grep -q "^libssc\.so"
+          '
+          echo "✓ iio-sensor-proxy installed from pocketblue"
+
+      - name: "Install Denial iio-sensor bridge"
+        if: ${{ inputs.desktop == 'Denial' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Temporary: Denial reads orientation from Phonewave's steinerd, not
+          # iio-sensor-proxy.  This shim exposes the same D-Bus interface and
+          # goes away once denialwm/denial#391 lands.
+          gh release download \
+            --repo mumuxiao722/denial-iio-bridge \
+            --pattern 'denial-iio-bridge-*.noarch.rpm' \
+            --dir bridge-rpm \
+            --clobber
+          sudo cp bridge-rpm/*.rpm "$ROOTFS_MOUNT/tmp/"
+          sudo chroot "$ROOTFS_MOUNT" bash -c 'dnf install -y /tmp/denial-iio-bridge-*.rpm'
+          sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
+          echo "✓ Denial iio-sensor bridge installed"
+
+      - name: "Install Extra Packages"
+        if: ${{ inputs.extra_packages != '' }}
+        env:
+          EXTRA_PACKAGES: ${{ inputs.extra_packages }}
+        run: |
+          set -euo pipefail
+          read -r -a EXTRA_PKGS <<< "$EXTRA_PACKAGES"
+          echo "  Extra packages: ${EXTRA_PKGS[*]}"
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y "${EXTRA_PKGS[@]}"
+          echo "✓ Extra packages installed"
+
+      - name: "Compute Effective quiet_boot"
+        id: quiet
+        run: |
+          if [[ "${{ inputs.quiet_boot }}" == "true" && "${{ inputs.desktop }}" != "server" ]]; then
+            echo "enabled=true" >> $GITHUB_OUTPUT
+          else
+            echo "enabled=false" >> $GITHUB_OUTPUT
+          fi
+
+      - name: "Install GNOME"
+        if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            pipewire-pulseaudio pipewire-alsa \
+            gnome-shell gnome-session gnome-terminal \
+            gdm gnome-control-center systemd-pam \
+            xdg-desktop-portal-gnome xdg-desktop-portal-gtk \
+            xorg-x11-server-Xwayland \
+            nautilus gvfs-mtp
+          echo "✓ GNOME installed"
+
+      - name: "Install GNOME Mobile"
+        if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == true }}
+        run: |
+          echo "::warning::GNOME Mobile requires mutter & gnome-settings-daemon from @mobility/gnome-mobile COPR."
+          echo "::warning::Check build status: https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/"
+          # Ship the COPR repo file directly: no dnf5-plugins needed, and the
+          # repo is enabled as soon as it lands in the chroot.
+          sudo tee "$ROOTFS_MOUNT/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:group_mobility:gnome-mobile.repo" > /dev/null <<'EOF'
+          [copr:copr.fedorainfracloud.org:group_mobility:gnome-mobile]
+          name=Copr repo for gnome-mobile owned by @mobility
+          baseurl=https://download.copr.fedorainfracloud.org/results/@mobility/gnome-mobile/fedora-$releasever-$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=https://download.copr.fedorainfracloud.org/results/@mobility/gnome-mobile/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          EOF
+          # Exclude the Fedora builds of the mobile set so the COPR versions
+          # are always the ones that land in the image.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
+            iio-sensor-proxy gnome-shell mutter gnome-settings-daemon
+
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y mutter gnome-settings-daemon gnome-shell || {
+            echo "::error::GNOME Mobile packages failed to install."
+            echo "::error::Packages may not be built for Fedora ${{ inputs.fedora_version }}."
+            echo "::error::Check: https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/"
+            exit 1
+          }
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            pipewire-pulseaudio pipewire-alsa \
+            gnome-session gnome-terminal \
+            gdm gnome-control-center systemd-pam \
+            xdg-desktop-portal-gnome xdg-desktop-portal-gtk \
+            xorg-x11-server-Xwayland \
+            nautilus gvfs-mtp
+          echo "✓ GNOME Mobile installed"
+
+      - name: "Install KDE Plasma"
+        if: ${{ inputs.desktop == 'KDE Plasma' && inputs.plasma_mobile == false }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            pipewire-pulseaudio pipewire-alsa \
+            plasma-desktop plasma-nm \
+            plasma-login-manager kcm-plasmalogin konsole dolphin kate \
+            kscreen bluedevil \
+            systemd-pam \
+            xdg-desktop-portal-kde kio-admin
+          echo "✓ KDE Plasma installed"
+
+      - name: "Install KDE Plasma Mobile"
+        if: ${{ inputs.desktop == 'KDE Plasma' && inputs.plasma_mobile == true }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            pipewire-pulseaudio pipewire-alsa \
+            plasma-mobile \
+            plasma-login-manager kcm-plasmalogin konsole dolphin kate \
+            systemd-pam \
+            xdg-desktop-portal-kde kio-admin
+          echo "✓ KDE Plasma Mobile installed"
+
+      - name: "Install Denial"
+        if: ${{ inputs.desktop == 'Denial' }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            pipewire-pulseaudio pipewire-alsa \
+            greetd systemd-pam upower bluez
+          echo "✓ Denial installed"
+
+      - name: "Install Plymouth"
+        if: ${{ steps.quiet.outputs.enabled == 'true' }}
+        run: |
+          if [[ "${{ inputs.plymouth_theme }}" == "default" ]]; then
+            if [[ "${{ inputs.desktop }}" == "KDE Plasma" ]]; then
+              THEME_PKG="plymouth-theme-breeze"
+            else
+              THEME_PKG="plymouth-theme-spinner"
+            fi
+          elif [[ "${{ inputs.plymouth_theme }}" == "none" ]]; then
+            THEME_PKG=""
+          else
+            THEME_PKG="${{ inputs.plymouth_theme }}"
+          fi
+          INSTALL_PKGS="plymouth"
+          if [[ -n "$THEME_PKG" ]]; then
+            INSTALL_PKGS="$INSTALL_PKGS $THEME_PKG"
+          fi
+          if [[ "${{ inputs.desktop }}" == "KDE Plasma" ]]; then
+            INSTALL_PKGS="$INSTALL_PKGS plymouth-kcm"
+          fi
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y $INSTALL_PKGS
+          echo "✓ Plymouth installed with ${THEME_PKG:-no theme}"
+
+      - name: "Configure Display Manager"
+        run: |
+          if [[ "${{ inputs.desktop }}" == "GNOME" ]]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable gdm
+          elif [[ "${{ inputs.desktop }}" == "KDE Plasma" ]]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable plasmalogin.service
+          elif [[ "${{ inputs.desktop }}" == "Denial" ]]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable greetd
+          fi
+          echo "✓ Display manager configured"
+
+      - name: "Configure Autologin"
+        if: ${{ inputs.autologin == true && inputs.desktop != 'server' }}
+        env:
+          TARGET_USER: ${{ inputs.username }}
+        run: |
+          USERNAME="$TARGET_USER"
+          if [[ "${{ inputs.desktop }}" == "GNOME" ]]; then
+            sudo mkdir -p "$ROOTFS_MOUNT/etc/gdm"
+            printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=%s\n' "$USERNAME" | \
+              sudo tee "$ROOTFS_MOUNT/etc/gdm/custom.conf" > /dev/null
+            echo "✓ GDM autologin configured"
+          elif [[ "${{ inputs.desktop }}" == "KDE Plasma" ]]; then
+            if [[ "${{ inputs.plasma_mobile }}" == "true" ]]; then
+              SESSION="plasma-mobile"
+            else
+              SESSION="plasma"
+            fi
+            if [[ "${{ inputs.autologin }}" == "true" ]]; then
+              sudo mkdir -p "$ROOTFS_MOUNT/etc/plasmalogin.conf.d"
+              printf '[Autologin]\nUser=%s\nSession=%s.desktop\n' "$USERNAME" "$SESSION" | \
+                sudo tee "$ROOTFS_MOUNT/etc/plasmalogin.conf.d/autologin.conf" > /dev/null
+              echo "✓ Plasma Login configured (session: $SESSION, autologin: $USERNAME)"
+            else
+              echo "✓ Plasma Login configured (autologin disabled; session selected at login)"
+            fi
+          fi
+
+      - name: "Set Graphical Target"
+        if: ${{ inputs.desktop != 'server' }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" systemctl set-default graphical.target
+          echo "✓ graphical.target set as default"
+
+      - name: "Set Hostname"
+        env:
+          TARGET_HOSTNAME: ${{ inputs.hostname }}
+        run: |
+          printf '%s\n' "$TARGET_HOSTNAME" | sudo tee "$ROOTFS_MOUNT/etc/hostname" > /dev/null
+          if ! grep -q "127.0.1.1.*$TARGET_HOSTNAME" "$ROOTFS_MOUNT/etc/hosts"; then
+            printf '127.0.1.1 %s\n' "$TARGET_HOSTNAME" | sudo tee -a "$ROOTFS_MOUNT/etc/hosts" > /dev/null
+          fi
+          echo "CHASSIS=tablet" | sudo tee "$ROOTFS_MOUNT/etc/machine-info" > /dev/null
+          echo "✓ Hostname set to $TARGET_HOSTNAME"
+
+      - name: "Configure Locale"
+        run: |
+          LANG_CHOICE="${{ inputs.language }}"
+
+          if [ "$LANG_CHOICE" = 'None (C.UTF-8)' ]; then
+            echo "✓ System locale stays C.UTF-8"
+          else
+            LANG_PACK=$(echo "$LANG_CHOICE" | sed 's/\.UTF-8//' | cut -d'_' -f1 | tr '[:upper:]' '[:lower:]')
+            sudo chroot "$ROOTFS_MOUNT" dnf install -y "glibc-langpack-${LANG_PACK}"
+            echo "LANG=$LANG_CHOICE" | sudo tee "$ROOTFS_MOUNT/etc/locale.conf" > /dev/null
+            echo "✓ Locale set to $LANG_CHOICE"
+          fi
+
+      - name: "Create User"
+        env:
+          TARGET_USER: ${{ inputs.username }}
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" useradd -m -s /bin/bash -G wheel "$TARGET_USER"
+          echo "✓ User $TARGET_USER created"
+
+      - name: "Set Passwords"
+        env:
+          ROOTFS_PASSWORD: ${{ secrets.ROOTFS_PASSWORD }}
+          TARGET_USER: ${{ inputs.username }}
+        run: |
+          if [[ -z "$ROOTFS_PASSWORD" ]]; then
+            echo "::warning::ROOTFS_PASSWORD is not set; falling back to the insecure default password."
+            ROOTFS_PASSWORD="password"
+          else
+            echo "::add-mask::$ROOTFS_PASSWORD"
+          fi
+          printf '%s:%s\n' "$TARGET_USER" "$ROOTFS_PASSWORD" | \
+            sudo chroot "$ROOTFS_MOUNT" chpasswd
+          printf 'root:%s\n' "$ROOTFS_PASSWORD" | \
+            sudo chroot "$ROOTFS_MOUNT" chpasswd
+          echo "✓ Passwords set"
+
+      - name: "Configure Denial Session"
+        if: ${{ inputs.desktop == 'Denial' }}
+        env:
+          TARGET_USER: ${{ inputs.username }}
+        run: |
+          USERNAME="$TARGET_USER"
+          if [[ "${{ inputs.denial_mobile }}" == "true" ]]; then
+            SHELL_PROFILE="mobile"
+          else
+            SHELL_PROFILE="desktop"
+          fi
+          # greetd always auto-logs in; the autologin toggle only decides
+          # whether the first session starts locked.
+          if [[ "${{ inputs.autologin }}" == "true" ]]; then
+            INITIAL_FLAGS=" --start-locked"
+          else
+            INITIAL_FLAGS=""
+          fi
+
+          # greetd runs Denial directly, so the shell profile is part of the
+          # session command instead of /etc/denial/session.conf.
+          # Fedora's greetd package creates the "greetd" user, not "greeter".
+          #
+          # DENIAL_NO_VULKAN=1: Denial 0.7.0 with Stagecraft/Impeller aborts
+          # with SIGSEGV in the Flutter raster thread on sm8550's Turnip
+          # (Adreno 740).  Denial documents this switch for GPUs whose Vulkan
+          # cannot be used; the GLES path boots and renders normally.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/greetd"
+          sudo tee "$ROOTFS_MOUNT/etc/greetd/config.toml" > /dev/null <<EOF
+          [terminal]
+          vt = 1
+
+          [initial_session]
+          command = "/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} DENIAL_NO_VULKAN=1 /usr/bin/denial-session${INITIAL_FLAGS}"
+          user = "${USERNAME}"
+
+          [default_session]
+          command = "/usr/bin/agreety --cmd '/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} DENIAL_NO_VULKAN=1 /usr/bin/denial-session'"
+          user = "greetd"
+          EOF
+
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable bluetooth
+          echo "✓ Denial session configured (greetd, shell: $SHELL_PROFILE, start-locked: ${{ inputs.autologin }})"
+
+      - name: "Enable Services"
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable NetworkManager
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-resolved
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-timesyncd
+          sudo chroot "$ROOTFS_MOUNT" systemctl disable firewalld
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-devauth
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
+          # sheng-audio-init comes from sheng-fedora-configs and is required:
+          # on-device testing showed audio only works with it enabled.  Its
+          # %post already enables it; make that explicit here so a future
+          # %post change cannot silently drop it.
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
+          if [ "${{ inputs.desktop }}" = "Denial" ]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable denial-iio-bridge
+          fi
+          echo "✓ Services enabled"
+
+      - name: "Configure sudo"
+        run: |
+          echo "%wheel ALL=(ALL:ALL) ALL" | sudo tee "$ROOTFS_MOUNT/etc/sudoers.d/wheel"
+          sudo chmod 440 "$ROOTFS_MOUNT/etc/sudoers.d/wheel"
+          echo "✓ sudo configured for wheel group"
+
+      - name: "Enable SELinux"
+        run: |
+          # First boot runs permissive: /.autorelabel makes systemd relabel
+          # the rootfs and reboot once the labels are in place.  Enforcing can
+          # follow after that; the kernel needs selinux in CONFIG_LSM (or the
+          # lsm= cmdline written in Generate boot.img).
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
+          printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' | \
+            sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
+          sudo touch "$ROOTFS_MOUNT/.autorelabel"
+          echo "✓ SELinux enabled (permissive, relabels on first boot)"
+
+      - name: "Configure fstab"
+        run: |
+          PARTITION="${{ steps.partition.outputs.label }}"
+          echo "PARTLABEL=$PARTITION / ext4 defaults,x-systemd.growfs 0 1" | \
+            sudo tee "$ROOTFS_MOUNT/etc/fstab"
+          echo "✓ fstab configured: root=PARTLABEL=$PARTITION"
+
+      - name: "Clean DNF Cache"
+        run: |
+          sudo chroot "$ROOTFS_MOUNT" dnf clean all
+          sudo rm -rf "$ROOTFS_MOUNT/var/cache/dnf"
+          sudo rm -f "$ROOTFS_MOUNT/etc/resolv.conf"
+          sudo ln -s ../run/NetworkManager/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
+          echo "✓ DNF cache cleaned"
+
+      - name: "Generate boot.img"
+        run: |
+          # Always pack boot.img here.  The kernel's CONFIG_LSM does not
+          # include selinux yet, so the cmdline has to carry the full LSM
+          # order; the prebuilt boot images from the sheng-packages release
+          # cannot do that until the kernel config itself lists selinux.
+          PARTITION="${{ steps.partition.outputs.label }}"
+          CMDLINE="root=PARTLABEL=$PARTITION udmabuf.size_limit_mb=256"
+          CMDLINE="$CMDLINE lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf"
+
+          if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
+            CMDLINE="$CMDLINE quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
+          fi
+
+          # kernel-sheng installs an unversioned /boot/Image.gz-dtb_sheng;
+          # kernel-sm8550 from sheng-fedora-packages installs the same
+          # Image.gz+DTB blob with a release suffix.  Prefer ours, otherwise
+          # take the newest versioned one.
+          if [ -f "$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng" ]; then
+            KERNEL_IMAGE="$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng"
+          else
+            KERNEL_IMAGE=$(ls -1 "$ROOTFS_MOUNT"/boot/Image.gz-dtb_sheng-* 2>/dev/null | sort -V | tail -1)
+          fi
+          if [ -z "$KERNEL_IMAGE" ]; then
+            echo "::error::no Image.gz-dtb_sheng in /boot (kernel package missing?)"
+            ls -l "$ROOTFS_MOUNT/boot" || true
+            exit 1
+          fi
+          echo "  Kernel image: $(basename "$KERNEL_IMAGE")"
+          cp "$KERNEL_IMAGE" Image.gz-dtb_sheng
+
+          chmod +x mkbootimg
+          ./mkbootimg \
+            --kernel Image.gz-dtb_sheng \
+            --cmdline "$CMDLINE" \
+            --base 0x00000000 \
+            --kernel_offset 0x00008000 \
+            --tags_offset 0x01e00000 \
+            --pagesize 4096 \
+            --id \
+            -o boot.img
+          echo "✓ boot.img generated (cmdline: $CMDLINE)"
+
+      - name: "Unmount Virtual File Systems"
+        if: always()
+        run: |
+          for mp in "$ROOTFS_MOUNT/dev/pts" "$ROOTFS_MOUNT/dev" "$ROOTFS_MOUNT/proc" "$ROOTFS_MOUNT/sys"; do
+            if mountpoint -q "$mp" 2>/dev/null; then
+              sudo umount "$mp"
+            fi
+          done
+          echo "✓ Virtual file systems unmounted"
+
+      - name: "Unmount Image & Set UUID"
+        run: |
+          if mountpoint -q "$ROOTFS_MOUNT" 2>/dev/null; then
+            sudo umount "$ROOTFS_MOUNT"
+          fi
+          e2fsck -f -y rootfs.img
+          tune2fs -U ee8d3593-59b1-480e-a3b6-4fefb17ee7d8 rootfs.img
+
+          # fastboot parses raw ext4 images as sparse first and prints
+          # "Invalid sparse file format at header magic" before falling back.
+          # Ship a real sparse image so the flash is quiet and faster; fastboot
+          # understands it natively.
+          if command -v img2simg >/dev/null 2>&1; then
+            img2simg rootfs.img rootfs.sparse.img
+            mv rootfs.sparse.img rootfs.img
+            echo "✓ rootfs.img converted to sparse format ($(du -h rootfs.img | cut -f1))"
+          else
+            echo "::warning::img2simg not available, keeping the raw image"
+          fi
+          sha256sum boot.img rootfs.img > SHA256SUMS
+          cat SHA256SUMS
+          echo "✓ Image unmounted, UUID set"
+
+      - name: "Upload Boot Image"
+        uses: actions/upload-artifact@v7
+        with:
+          name: boot-sheng-packages-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
+          path: boot.img
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: "Upload RootFS Image"
+        uses: actions/upload-artifact@v7
+        with:
+          name: rootfs-${{ inputs.fedora_version }}-${{ steps.de.outputs.name }}-${{ steps.partition.outputs.label }}
+          path: rootfs.img
+          retention-days: 14
+          compression-level: 1
+          if-no-files-found: error
+
+      - name: "Upload Checksums"
+        uses: actions/upload-artifact@v7
+        with:
+          name: sha256sums-${{ inputs.fedora_version }}-${{ steps.de.outputs.name }}-${{ steps.partition.outputs.label }}
+          path: SHA256SUMS
+          retention-days: 14
+          if-no-files-found: error
