@@ -400,6 +400,11 @@ jobs:
             echo "::error::Custom boot mode requires custom_partition to be set"
             exit 1
           fi
+          if [ "${{ inputs.desktop }}" = "GNOME" ] && [ "${{ inputs.gnome_mobile }}" = "true" ] \
+             && [ "${{ inputs.fedora_version }}" = "44" ]; then
+            echo "::warning::The GNOME Mobile COPR has no fedora-44 chroot right now."
+            echo "::warning::Without it the install fails (no fallback); this starts working once the COPR publishes fedora-44."
+          fi
           echo "✓ Arguments verified"
 
       - name: "Create RootFS Image"

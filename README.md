@@ -65,7 +65,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 > **🚫 CRITICAL WARNING**
 > 
-> - **Fedora 44**: the COPR no longer builds for `fedora-44` (only 45 and rawhide chroots exist). GNOME Mobile cannot be assembled, so the build **falls back to the original Fedora GNOME**. **This project is NOT responsible** for fc44 builds that end up with standard GNOME instead of GNOME Mobile.
+> - **Fedora 44**: the COPR no longer builds for `fedora-44` (only 45 and rawhide chroots exist). GNOME Mobile cannot be assembled; the build **fails** instead of falling back to the Fedora GNOME packages, and starts working again as soon as the COPR publishes a fedora-44 chroot.
 > - **Fedora 45 / rawhide**: the complete mobile set — gnome-shell, mutter and gnome-settings-daemon **51.2.mobile.8**, built 2026-12-07 — is available for both aarch64 and x86_64.
 > - **If unsure**, check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) to verify packages are available before building.
 > 
