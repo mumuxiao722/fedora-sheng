@@ -128,6 +128,15 @@ on:
           - 'plymouth-theme-fade-in'
         default: 'default'
 
+      selinux:
+        description: 'SELinux mode (disabled opts out; permissive relabels on first boot; enforcing blocks after labels)'
+        type: choice
+        options:
+          - disabled
+          - permissive
+          - enforcing
+        default: 'permissive'
+
 jobs:
   # ==========================================================================
   # Build the one RPM that sheng-fedora-packages does not ship
@@ -848,17 +857,19 @@ jobs:
           sudo chmod 440 "$ROOTFS_MOUNT/etc/sudoers.d/wheel"
           echo "✓ sudo configured for wheel group"
 
-      - name: "Enable SELinux"
+      - name: "Configure SELinux"
         run: |
-          # First boot runs permissive: /.autorelabel makes systemd relabel
-          # the rootfs and reboot once the labels are in place.  Enforcing can
-          # follow after that; the kernel needs selinux in CONFIG_LSM (or the
-          # lsm= cmdline in the extlinux the patched kernel package writes).
+          MODE="${{ inputs.selinux }}"
           sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
-          printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' | \
+          printf 'SELINUX=%s\nSELINUXTYPE=targeted\n' "$MODE" | \
             sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
-          sudo touch "$ROOTFS_MOUNT/.autorelabel"
-          echo "✓ SELinux enabled (permissive, relabels on first boot)"
+          if [ "$MODE" = "disabled" ]; then
+            sudo rm -f "$ROOTFS_MOUNT/.autorelabel"
+            echo "✓ SELinux disabled (opt-out)"
+          else
+            sudo touch "$ROOTFS_MOUNT/.autorelabel"
+            echo "✓ SELinux $MODE (relabels on first boot)"
+          fi
 
       - name: "Clean DNF Cache"
         run: |

@@ -55,6 +55,7 @@
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
 | **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
+| **SELinux** | 镜像的 SELinux 模式。`disabled` 关闭，`permissive` 首次启动 relabel，`enforcing` 在标签完成后强制拦截。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |
