@@ -55,6 +55,7 @@
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
 | **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
+| **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |
 | **Hostname** | 系统主机名 | 字符串 | `xiaomi-sheng` |
@@ -74,8 +75,8 @@
 ### 内核与固件
 
 内核（`kernel-sm8550`）和固件不再作为输入项，统一来自
-`.github/workflows/rootfs.yml` 里 `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG`
-指向的 Release。要换内核或固件就指向自己的 fork。
+`.github/workflows/rootfs.yml` 里 `SHENG_PACKAGES_REPO` 的对应版本 Release
+（`fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm`）。要换内核或固件就指向自己的 fork。
 
 > **注意**  
 > - 要使用自定义密码，您**必须**在运行工作流之前创建名为 `ROOTFS_PASSWORD` 的仓库密钥。  
@@ -91,7 +92,7 @@
 1. fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. 修改 `kernel-sm8550/kernel-sm8550.spec`（版本、config、补丁）并在那边构建
 3. 发布包含 `kernel-sm8550-*.rpm` 的 Release
-4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG` 指向你的 fork
+4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
 
 ---
 

@@ -55,6 +55,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
 | **Quiet Boot** | Enable Plymouth splash screen and quiet boot messages | `true` / `false` | `true` |
+| **Plymouth theme** | Plymouth theme when Quiet Boot is on (only used when Quiet Boot is enabled) | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | Whether the created user should be logged in automatically | `true` / `false` | `true` |
 | **Username** | Username for the non-root user | string | `username` |
 | **Hostname** | System hostname | string | `xiaomi-sheng` |
@@ -74,8 +75,9 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 ### Kernel and firmware
 
 The kernel (`kernel-sm8550`) and firmware are not configurable inputs: they
-come from the release named by `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG`
-in `.github/workflows/rootfs.yml`.  Point those at a fork to change them.
+come from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm` or
+`fedora-rawhide-rpm`) of `SHENG_PACKAGES_REPO` in
+`.github/workflows/rootfs.yml`.  Point that at a fork to change them.
 
 > **Notes**  
 > - To use a custom password, you **must** create a repository secret named `ROOTFS_PASSWORD` before running the workflow.  
@@ -91,7 +93,7 @@ This repo no longer builds a kernel itself. To use your own kernel:
 1. Fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. Change `kernel-sm8550/kernel-sm8550.spec` (version, config, patches) and build it there
 3. Publish a release containing `kernel-sm8550-*.rpm`
-4. Point `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG` in `.github/workflows/rootfs.yml` at your fork
+4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
 
 ---
 
