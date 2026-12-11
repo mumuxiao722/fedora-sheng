@@ -9,17 +9,14 @@
 ---
 
 > **分支说明（`fc44-sheng-packages`）**  
-> 本分支只支持 **Fedora 44**，设备包全部来自
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
-> 的固定 Release，另加
-> [sheng-fixes](https://github.com/mumuxiao722/sheng-fedora-packages/releases/tag/sheng-fixes)
-> 里的三处修复（音频 UCM、iio Provides、WLAN MAC 容忍）。本仓库只保留
-> `xiaomi-sheng-keyboard-backlight` 一个 RPM。
+> 本分支的设备包全部来自
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，
+> 按 Fedora 版本使用对应的 Release（`fedora-44-rpm`、`fedora-45-rpm`、
+> `fedora-rawhide-rpm`），另外使用本仓库构建的 `iio-sensor-proxy-ssc`。
+> 本仓库仍只构建 `xiaomi-sheng-keyboard-backlight` 一个 RPM。
 >
-> 非 Plymouth 的单启动/双启动直接使用 packages Release 里预构建的
-> `boot_sheng_*boot.img`；Plymouth 和自定义分区才由本仓库用 `mkbootimg`
-> 生成。`sheng-audio-init` 已启用，整套包在设备上验证正常（传感器、触摸、
-> WiFi、声音）。`main` 继续保留 44/45/rawhide 的自建方案。
+> 非 Plymouth 的单启动/双启动直接使用 Release 里预构建的
+> `boot_sheng_*boot.img`；Plymouth 和自定义分区才由本仓库用 `mkbootimg` 生成。
 
 ---
 

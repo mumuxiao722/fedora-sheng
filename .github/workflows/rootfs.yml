@@ -7,7 +7,6 @@ name: Build Fedora RootFS
 # of being built here.  Keep the pin in one place: both jobs read these.
 env:
   SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
-  SHENG_PACKAGES_TAG: sheng-afe0a62
   # Packages we had to change ourselves (audio softdep, audio-init unmask).
   SHENG_FIXES_REPO: mumuxiao722/sheng-fedora-packages
   SHENG_FIXES_TAG: sheng-fixes
@@ -20,14 +19,13 @@ on:
         type: boolean
         default: true
 
-      # This branch pins fc44 on purpose: the sensor/DSP packages below come
-      # from GhfunNiHe/sheng-fedora-packages, which only publishes .fc44 builds
-      # today.  Do not add 45/rawhide here until that repo does (see docs/).
       fedora_version:
-        description: 'Fedora Version (fc44 only on this branch)'
+        description: 'Fedora Version'
         type: choice
         options:
           - 44
+          - 45
+          - rawhide
         default: '44'
 
       install_dnf_plugins:
@@ -202,8 +200,17 @@ jobs:
           path: rpms/
           merge-multiple: true
 
-      # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  Pin the
-      # tag: a moving Release would silently change what the image ships.
+      - name: "Resolve package release"
+        run: |
+          case "${{ inputs.fedora_version }}" in
+            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
+            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
+            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+          esac
+          echo "✓ package release resolved"
+
+      # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
+      # release tag is version-specific and resolved above.
       #
       # boot.img: non-Plymouth single/dual builds take the prebuilt boot_sheng_*.img
       # (downloaded separately below); everything else is packed here with
@@ -213,24 +220,29 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release download "$SHENG_PACKAGES_TAG" \
+          gh release download "$PKG_RELEASE" \
             --repo "$SHENG_PACKAGES_REPO" \
             --dir rpms/ \
             --clobber \
-            --pattern 'libssc-*.fc44.*.rpm' \
-            --pattern 'sheng-sensors-*.fc44.*.rpm' \
-            --pattern 'sheng-devauth-*.fc44.*.rpm' \
-            --pattern 'xiaomi-charger-mode-*.fc44.*.rpm' \
-            --pattern 'xiaomi-mipps-auth-*.fc44.*.rpm' \
-            --pattern 'xiaomi-pen-status-*.fc44.*.rpm' \
-            --pattern 'xiaomi-sheng-fingerprint-*.fc44.*.rpm' \
-            --pattern 'xiaomi-sheng-firmware-*.fc44.*.rpm' \
-            --pattern 'xiaomi-sheng-keyboard-helper-*.fc44.*.rpm' \
-            --pattern 'xiaomi-sheng-thp-*.fc44.*.rpm' \
-            --pattern 'kernel-sm8550-*.fc44.*.rpm'
+            --pattern 'alsa-xiaomi-sheng-*.rpm' \
+            --pattern 'libssc-*.rpm' \
+            --pattern 'sheng-sensors-*.rpm' \
+            --pattern 'sheng-fedora-configs-*.rpm' \
+            --pattern 'sheng-devauth-*.rpm' \
+            --pattern 'xiaomi-charger-mode-*.rpm' \
+            --pattern 'xiaomi-mipps-auth-*.rpm' \
+            --pattern 'xiaomi-pen-status-*.rpm' \
+            --pattern 'xiaomi-sheng-fingerprint-*.rpm' \
+            --pattern 'xiaomi-sheng-firmware-*.rpm' \
+            --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
+            --pattern 'xiaomi-sheng-thp-*.rpm' \
+            --pattern 'kernel-sm8550-*.rpm' \
+            --pattern 'qualcomm-iris-vaapi-*.rpm'
           for required in \
+            'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
+            'rpms/sheng-fedora-configs-*.rpm' \
             'rpms/sheng-devauth-*.rpm' \
             'rpms/xiaomi-charger-mode-*.rpm' \
             'rpms/xiaomi-mipps-auth-*.rpm' \
@@ -245,22 +257,18 @@ jobs:
           compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
             || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
 
-          # Packages we changed ourselves: iio-sensor-proxy-ssc (bare
-          # iio-sensor-proxy provide) and sheng-fedora-configs (audio).
+          # Upstream no longer ships an iio proxy; our fork's build carries
+          # the bare iio-sensor-proxy provide that gnome-settings-daemon needs.
           gh release download "$SHENG_FIXES_TAG" \
             --repo "$SHENG_FIXES_REPO" \
-            --pattern 'alsa-xiaomi-sheng-*.rpm' \
-            --pattern 'iio-sensor-proxy-ssc-*.rpm' \
-            --pattern 'sheng-fedora-configs-*.rpm' \
+            --pattern "iio-sensor-proxy-ssc-*.$PKG_DIST.*.rpm" \
             --dir rpms/ \
             --clobber
-          for required in 'rpms/alsa-xiaomi-sheng-*.rpm' 'rpms/iio-sensor-proxy-ssc-*.rpm' 'rpms/sheng-fedora-configs-*.rpm'; do
-            compgen -G "$required" >/dev/null \
-              || { echo "::error::no match for $required"; exit 1; }
-          done
+          compgen -G 'rpms/iio-sensor-proxy-ssc-*.rpm' >/dev/null \
+            || { echo "::error::no iio-sensor-proxy-ssc RPM for $PKG_DIST"; exit 1; }
 
           ls -l rpms/*.rpm
-          echo "✓ sheng-fedora-packages RPMs downloaded ($SHENG_PACKAGES_TAG)"
+          echo "✓ sheng-fedora-packages RPMs downloaded ($PKG_RELEASE)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -351,7 +359,7 @@ jobs:
             'single (userdata)') BOOT_ASSET=boot_sheng_singleboot.img ;;
             'dual (linux)')      BOOT_ASSET=boot_sheng_dualboot.img ;;
           esac
-          gh release download "$SHENG_PACKAGES_TAG" \
+          gh release download "$PKG_RELEASE" \
             --repo "$SHENG_PACKAGES_REPO" \
             --pattern "$BOOT_ASSET" \
             --dir . \

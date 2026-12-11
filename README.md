@@ -9,18 +9,15 @@
 ---
 
 > **Branch notice (`fc44-sheng-packages`)**  
-> This branch targets **Fedora 44 only** and takes every device package from
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
-> (pinned release), plus the three fixes published in
-> [sheng-fixes](https://github.com/mumuxiao722/sheng-fedora-packages/releases/tag/sheng-fixes)
-> (audio UCM, iio Provides, WLAN MAC tolerance). The only RPM still built here
-> is `xiaomi-sheng-keyboard-backlight`.
+> This branch takes every device package from
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages),
+> using its per-version releases (`fedora-44-rpm`, `fedora-45-rpm`,
+> `fedora-rawhide-rpm`), plus our own `iio-sensor-proxy-ssc` build. The only
+> RPM still built here is `xiaomi-sheng-keyboard-backlight`.
 >
 > Non-Plymouth single/dual builds reuse the prebuilt `boot_sheng_*boot.img`
 > from the packages release; Plymouth and custom partitions are packed here
-> with `mkbootimg`. `sheng-audio-init` is enabled, and the package set is
-> verified working (sensors, touch, WiFi, audio). `main` keeps the
-> 44/45/rawhide self-built setup.
+> with `mkbootimg`.
 
 ---
 
