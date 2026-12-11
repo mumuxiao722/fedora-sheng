@@ -6,17 +6,14 @@ name: Build Fedora RootFS (U-Boot)
 # Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
 # of being built here.  Keep the pin in one place: both jobs read these.
 env:
-  SHENG_PACKAGES_REPO: mumuxiao722/sheng-fedora-packages
-  UBOOT_RELEASE_TAG: u-boot-test-1
+  # Device packages come from upstream; the kernel is the one built here
+  # (45 is the upstream CI artifact, 44/rawhide are built in this fork).
+  UPSTREAM_REPO: GhfunNiHe/sheng-fedora-packages
+  KERNEL_REPO: mumuxiao722/sheng-fedora-packages
   # U-Boot built from mumuxiao722/u-boot with the ESP change reverted; the
   # env boots /boot/extlinux/extlinux.conf from PARTLABEL=userdata.
   UBOOT_REPO: mumuxiao722/u-boot
   UBOOT_TAG: build-20261211-e5e2015
-  # TEMPORARY: kernel built by PR #9 (mumuxiao722/sheng-fedora-packages#9).
-  # Drop these two and the "Download kernel from PR run" block once the PR
-  # is merged and the release carries the new kernel.
-  KERNEL_RUN_REPO: GhfunNiHe/sheng-fedora-packages
-  KERNEL_RUN_ID: '48807979491'
 
 permissions:
   contents: read
@@ -273,34 +270,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release download "$UBOOT_RELEASE_TAG" \
-            --repo "$SHENG_PACKAGES_REPO" \
+          gh release download "$PKG_RELEASE" \
+            --repo "$UPSTREAM_REPO" \
             --dir rpms/ \
             --clobber \
             --pattern '*.rpm'
+          gh release download "$PKG_RELEASE" \
+            --repo "$KERNEL_REPO" \
+            --dir kernel/ \
+            --clobber \
+            --pattern 'kernel-sm8550-*.rpm'
+          cp kernel/kernel-sm8550-*.rpm rpms/
           gh release download "$UBOOT_TAG" \
             --repo "$UBOOT_REPO" \
             --dir uboot/ \
             --clobber \
             --pattern 'boot-uboot-sheng.img'
-
-          # TEMPORARY: PR #9 run, not the release's kernel.  The artifact only
-          # exists after that run finishes; until then this step fails.
-          rm -rf kernel-run
-          if ! gh run download "$KERNEL_RUN_ID" \
-              --repo "$KERNEL_RUN_REPO" \
-              --name "fedora-${{ inputs.fedora_version }}-kernel" \
-              --dir kernel-run/; then
-            echo "::error::run $KERNEL_RUN_ID has no fedora-${{ inputs.fedora_version }}-kernel artifact yet"
-            exit 1
-          fi
-          rm -f rpms/kernel-sm8550-*.rpm
-          cp kernel-run/kernel-sm8550-*.rpm rpms/
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
-            'rpms/sheng-device-support-*.rpm' \
+            'rpms/sheng-fedora-configs-*.rpm' \
             'rpms/sheng-devauth-*.rpm' \
             'rpms/xiaomi-charger-mode-*.rpm' \
             'rpms/xiaomi-mipps-auth-*.rpm' \
@@ -319,7 +309,7 @@ jobs:
             || { echo "::error::no U-Boot image downloaded"; exit 1; }
 
           ls -l rpms/*.rpm uboot/boot-uboot-sheng.img
-          echo "✓ U-Boot test packages downloaded ($UBOOT_RELEASE_TAG)"
+          echo "✓ U-Boot packages downloaded ($PKG_RELEASE)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -532,7 +522,7 @@ jobs:
 
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
-            rpm -q libssc sheng-sensors sheng-device-support alsa-utils \
+            rpm -q libssc sheng-sensors sheng-fedora-configs alsa-utils \
               alsa-xiaomi-sheng sheng-devauth \
               xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
               xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
