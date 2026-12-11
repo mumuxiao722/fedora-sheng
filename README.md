@@ -148,7 +148,8 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 ### Partition Setup
 
 1. **Dual boot (keep existing OS)**  
-   Inside TWRP, use `parted` to shrink the `userdata` partition and create a new partition at the end, named e.g. `linux`.
+   Inside TWRP, use `parted` to shrink the `userdata` partition and create a new partition at the end, named e.g. `linux`.  
+   *The exact commands depend on your partition layout; only the concept is given here. A statically linked [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted) (32-bit ARM, sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`) is available in [alghiffaryfa19/Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng).*
 
 2. **Single boot (replace OS completely)**  
    Use the `userdata` partition directly for Fedora (erasing all previous data).

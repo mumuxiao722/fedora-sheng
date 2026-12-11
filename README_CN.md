@@ -147,7 +147,8 @@
 ### 分区设置
 
 1. **双启动（保留现有系统）**  
-   在 TWRP 中，使用 `parted` 缩小 `userdata` 分区并在末尾创建新分区，例如命名为 `linux`。
+   在 TWRP 中，使用 `parted` 缩小 `userdata` 分区并在末尾创建新分区，例如命名为 `linux`。  
+   *具体命令取决于你的分区布局，这里只给出思路。[alghiffaryfa19/Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) 里有一个静态编译的 [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted)（32 位 ARM，sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`）。*
 
 2. **单启动（完全替换系统）**  
    直接使用 `userdata` 分区安装 Fedora（将擦除所有先前数据）。
