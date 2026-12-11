@@ -12,7 +12,8 @@
 > 本分支的设备包全部来自
 > [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，
 > 按 Fedora 版本使用对应的 Release（`fedora-44-rpm`、`fedora-45-rpm`、
-> `fedora-rawhide-rpm`），另外使用本仓库构建的 `iio-sensor-proxy-ssc`。
+> `fedora-rawhide-rpm`）。带 SSC 支持的 `iio-sensor-proxy` 来自
+> [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/)。
 > 本仓库仍只构建 `xiaomi-sheng-keyboard-backlight` 一个 RPM。
 >
 > 非 Plymouth 的单启动/双启动直接使用 Release 里预构建的
