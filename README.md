@@ -65,11 +65,11 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 > **🚫 CRITICAL WARNING**
 > 
-> - **Fedora 44**: only gnome-settings-daemon (51~beta) is published; gnome-shell and mutter are **missing** (latest mutter build failed, gnome-shell build forked). GNOME Mobile cannot be assembled, so the build **falls back to the original Fedora GNOME**. **This project is NOT responsible** for fc44 builds that end up with standard GNOME instead of GNOME Mobile.
-> - **Fedora 45 / rawhide**: the complete mobile set — gnome-shell, mutter and gnome-settings-daemon **51.1.mobile.3**, built 2026-10-20 — is available for both aarch64 and x86_64.
+> - **Fedora 44**: the COPR no longer builds for `fedora-44` (only 45 and rawhide chroots exist). GNOME Mobile cannot be assembled, so the build **falls back to the original Fedora GNOME**. **This project is NOT responsible** for fc44 builds that end up with standard GNOME instead of GNOME Mobile.
+> - **Fedora 45 / rawhide**: the complete mobile set — gnome-shell, mutter and gnome-settings-daemon **51.2.mobile.8**, built 2026-12-07 — is available for both aarch64 and x86_64.
 > - **If unsure**, check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) to verify packages are available before building.
 > 
-> **Fedora 45 and rawhide are fully supported for GNOME Mobile as of October 2026.**
+> **Fedora 45 and rawhide are fully supported for GNOME Mobile as of December 2026.**
 
 ### Kernel and firmware
 

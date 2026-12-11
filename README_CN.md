@@ -65,11 +65,11 @@
 
 > **🚫 严重警告**
 > 
-> - **Fedora 44**：仅发布了 gnome-settings-daemon（51~beta）；gnome-shell 与 mutter **缺失**（最新 mutter 构筑失败，gnome-shell 构筑 forked）。GNOME Mobile 无法组装，构建会**回退到原版 Fedora GNOME**。**本项目不负责** fc44 构建后发现不是 GNOME Mobile 的情况。
-> - **Fedora 45 / rawhide**：完整移动套件——gnome-shell、mutter、gnome-settings-daemon **51.1.mobile.3**（2026-10-20 构建）——在 aarch64 与 x86_64 上均可用。
+> - **Fedora 44**：COPR 已不再构建 `fedora-44`（只有 45 和 rawhide 的 chroot）。GNOME Mobile 无法组装，构建会**回退到原版 Fedora GNOME**。**本项目不负责** fc44 构建后发现不是 GNOME Mobile 的情况。
+> - **Fedora 45 / rawhide**：完整移动套件——gnome-shell、mutter、gnome-settings-daemon **51.2.mobile.8**（2026-12-07 构建）——在 aarch64 与 x86_64 上均可用。
 > - **如果不确定**，请先查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) 确认包是否可用。
 > 
-> **截至 2026 年 10 月，Fedora 45 与 rawhide 完全支持 GNOME Mobile。**
+> **截至 2026 年 12 月，Fedora 45 与 rawhide 完全支持 GNOME Mobile。**
 
 ### 内核与固件
 
