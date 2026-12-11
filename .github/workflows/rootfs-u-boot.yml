@@ -6,7 +6,8 @@ name: Build Fedora RootFS (U-Boot)
 # Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
 # of being built here.  Keep the pin in one place: both jobs read these.
 env:
-  SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
+  SHENG_PACKAGES_REPO: mumuxiao722/sheng-fedora-packages
+  UBOOT_RELEASE_TAG: u-boot-test-1
 
 permissions:
   contents: read
@@ -222,7 +223,7 @@ jobs:
       - name: "Install Build Tools"
         run: |
           sudo apt-get update
-          sudo apt-get install -y tar xz-utils e2fsprogs dnf android-sdk-libsparse-utils
+          sudo apt-get install -y tar xz-utils e2fsprogs dnf dosfstools android-sdk-libsparse-utils
           echo "✓ Build tools installed"
 
       - name: "Download RPM Artifacts"
@@ -243,37 +244,28 @@ jobs:
       # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
       # release tag is version-specific and resolved above.
       #
-      # boot.img is always packed below with mkbootimg: its cmdline has to
-      # carry the SELinux LSM order until the kernel config lists selinux
-      # itself, so the release's prebuilt boot images are not used.
+      # U-Boot boots from the kernel package's extlinux.conf on the ESP, so
+      # this workflow does not build a boot.img at all.
       - name: "Download sheng-fedora-packages RPMs"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release download "$PKG_RELEASE" \
+          gh release download "$UBOOT_RELEASE_TAG" \
             --repo "$SHENG_PACKAGES_REPO" \
             --dir rpms/ \
             --clobber \
-            --pattern 'alsa-xiaomi-sheng-*.rpm' \
-            --pattern 'libssc-*.rpm' \
-            --pattern 'sheng-sensors-*.rpm' \
-            --pattern 'sheng-fedora-configs-*.rpm' \
-            --pattern 'sheng-devauth-*.rpm' \
-            --pattern 'xiaomi-charger-mode-*.rpm' \
-            --pattern 'xiaomi-mipps-auth-*.rpm' \
-            --pattern 'xiaomi-pen-status-*.rpm' \
-            --pattern 'xiaomi-sheng-fingerprint-*.rpm' \
-            --pattern 'xiaomi-sheng-firmware-*.rpm' \
-            --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
-            --pattern 'xiaomi-sheng-thp-*.rpm' \
-            --pattern 'kernel-sm8550-*.rpm' \
-            --pattern 'libva-v4l2-iris-*.rpm'
+            --pattern '*.rpm'
+          gh release download "$UBOOT_RELEASE_TAG" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --dir uboot/ \
+            --clobber \
+            --pattern 'uboot-linux.img'
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
-            'rpms/sheng-fedora-configs-*.rpm' \
+            'rpms/sheng-device-support-*.rpm' \
             'rpms/sheng-devauth-*.rpm' \
             'rpms/xiaomi-charger-mode-*.rpm' \
             'rpms/xiaomi-mipps-auth-*.rpm' \
@@ -288,10 +280,11 @@ jobs:
           done
           compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
             || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
+          compgen -G 'uboot/uboot-linux.img' >/dev/null \
+            || { echo "::error::no U-Boot image downloaded"; exit 1; }
 
-
-          ls -l rpms/*.rpm
-          echo "✓ sheng-fedora-packages RPMs downloaded ($PKG_RELEASE)"
+          ls -l rpms/*.rpm uboot/uboot-linux.img
+          echo "✓ U-Boot test packages downloaded ($UBOOT_RELEASE_TAG)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -486,6 +479,21 @@ jobs:
           EOF
           echo "✓ pocketblue COPR repo written"
 
+      # U-Boot reads /boot/extlinux from a vfat ESP.  Build it as a separate
+      # 128 MiB image, mount it while the kernel RPM installs so its
+      # %posttrans can write vmlinuz/DTB/extlinux, and flash it to the rescue
+      # partition (renamed sheng-esp) afterwards.
+      - name: "Create ESP and configure fstab"
+        run: |
+          truncate -s 128M esp.img
+          mkfs.vfat -F 32 -n ESP esp.img
+          sudo mkdir -p "$ROOTFS_MOUNT/boot/efi"
+          sudo mount -o loop esp.img "$ROOTFS_MOUNT/boot/efi"
+          printf 'PARTLABEL=%s / ext4 defaults,x-systemd.growfs 0 1\nLABEL=ESP /boot/efi vfat defaults 0 0\n' \
+            "${{ steps.partition.outputs.label }}" | \
+            sudo tee "$ROOTFS_MOUNT/etc/fstab" > /dev/null
+          echo "✓ ESP created, mounted, and fstab written"
+
       - name: "Install Custom RPMs"
         run: |
           # Every device RPM (sheng-fedora-packages), sheng-gnome-fix and
@@ -497,7 +505,7 @@ jobs:
 
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
-            rpm -q libssc sheng-sensors sheng-fedora-configs alsa-utils \
+            rpm -q libssc sheng-sensors sheng-device-support alsa-utils \
               alsa-xiaomi-sheng sheng-devauth \
               xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
               xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
@@ -518,6 +526,26 @@ jobs:
           KERNEL_PKG="kernel-sm8550"
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
+
+      - name: "Write U-Boot extlinux"
+        run: |
+          # The kernel package writes extlinux.conf with its own append line,
+          # which predates the lsm= SELinux workaround.  Overwrite it with the
+          # full cmdline; the kernel only writes the file when it is absent, so
+          # this also survives later dnf kernel upgrades.
+          ROOT_SPEC="PARTLABEL=${{ steps.partition.outputs.label }}"
+          sudo mkdir -p "$ROOTFS_MOUNT/boot/efi/extlinux"
+          sudo tee "$ROOTFS_MOUNT/boot/efi/extlinux/extlinux.conf" > /dev/null <<EOF
+          timeout 3
+          default sheng
+
+          label sheng
+              menu label Fedora (sheng)
+              kernel /sheng/vmlinuz
+              fdt /sheng/sm8550-xiaomi-sheng.dtb
+              append root=$ROOT_SPEC rootwait rw console=tty0 quiet systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256 lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf
+          EOF
+          echo "✓ U-Boot extlinux written (root=$ROOT_SPEC)"
 
       - name: "Exclude Fedora's iio-sensor-proxy"
         run: |
@@ -853,19 +881,12 @@ jobs:
           # First boot runs permissive: /.autorelabel makes systemd relabel
           # the rootfs and reboot once the labels are in place.  Enforcing can
           # follow after that; the kernel needs selinux in CONFIG_LSM (or the
-          # lsm= cmdline written in Generate boot.img).
+          # lsm= cmdline we write into the U-Boot extlinux below).
           sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
           printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' | \
             sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
           sudo touch "$ROOTFS_MOUNT/.autorelabel"
           echo "✓ SELinux enabled (permissive, relabels on first boot)"
-
-      - name: "Configure fstab"
-        run: |
-          PARTITION="${{ steps.partition.outputs.label }}"
-          echo "PARTLABEL=$PARTITION / ext4 defaults,x-systemd.growfs 0 1" | \
-            sudo tee "$ROOTFS_MOUNT/etc/fstab"
-          echo "✓ fstab configured: root=PARTLABEL=$PARTITION"
 
       - name: "Clean DNF Cache"
         run: |
@@ -875,52 +896,12 @@ jobs:
           sudo ln -s ../run/NetworkManager/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
           echo "✓ DNF cache cleaned"
 
-      - name: "Generate boot.img"
-        run: |
-          # Always pack boot.img here.  The kernel's CONFIG_LSM does not
-          # include selinux yet, so the cmdline has to carry the full LSM
-          # order; the prebuilt boot images from the sheng-packages release
-          # cannot do that until the kernel config itself lists selinux.
-          PARTITION="${{ steps.partition.outputs.label }}"
-          CMDLINE="root=PARTLABEL=$PARTITION udmabuf.size_limit_mb=256"
-          CMDLINE="$CMDLINE lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf"
-
-          if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
-            CMDLINE="$CMDLINE quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
-          fi
-
-          # kernel-sheng installs an unversioned /boot/Image.gz-dtb_sheng;
-          # kernel-sm8550 from sheng-fedora-packages installs the same
-          # Image.gz+DTB blob with a release suffix.  Prefer ours, otherwise
-          # take the newest versioned one.
-          if [ -f "$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng" ]; then
-            KERNEL_IMAGE="$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng"
-          else
-            KERNEL_IMAGE=$(ls -1 "$ROOTFS_MOUNT"/boot/Image.gz-dtb_sheng-* 2>/dev/null | sort -V | tail -1)
-          fi
-          if [ -z "$KERNEL_IMAGE" ]; then
-            echo "::error::no Image.gz-dtb_sheng in /boot (kernel package missing?)"
-            ls -l "$ROOTFS_MOUNT/boot" || true
-            exit 1
-          fi
-          echo "  Kernel image: $(basename "$KERNEL_IMAGE")"
-          cp "$KERNEL_IMAGE" Image.gz-dtb_sheng
-
-          chmod +x mkbootimg
-          ./mkbootimg \
-            --kernel Image.gz-dtb_sheng \
-            --cmdline "$CMDLINE" \
-            --base 0x00000000 \
-            --kernel_offset 0x00008000 \
-            --tags_offset 0x01e00000 \
-            --pagesize 4096 \
-            --id \
-            -o boot.img
-          echo "✓ boot.img generated (cmdline: $CMDLINE)"
-
       - name: "Unmount Virtual File Systems"
         if: always()
         run: |
+          if mountpoint -q "$ROOTFS_MOUNT/boot/efi" 2>/dev/null; then
+            sudo umount "$ROOTFS_MOUNT/boot/efi"
+          fi
           for mp in "$ROOTFS_MOUNT/dev/pts" "$ROOTFS_MOUNT/dev" "$ROOTFS_MOUNT/proc" "$ROOTFS_MOUNT/sys"; do
             if mountpoint -q "$mp" 2>/dev/null; then
               sudo umount "$mp"
@@ -947,17 +928,25 @@ jobs:
           else
             echo "::warning::img2simg not available, keeping the raw image"
           fi
-          sha256sum boot.img rootfs.img > SHA256SUMS
+          sha256sum esp.img uboot/uboot-linux.img rootfs.img > SHA256SUMS
           cat SHA256SUMS
           echo "✓ Image unmounted, UUID set"
 
-      - name: "Upload Boot Image"
+      - name: "Upload U-Boot Image"
         uses: actions/upload-artifact@v7
         with:
-          name: boot-sheng-packages-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
-          path: boot.img
+          name: u-boot-sheng-${{ steps.partition.outputs.label }}
+          path: uboot/uboot-linux.img
           retention-days: 14
-          if-no-files-found: warn
+          if-no-files-found: error
+
+      - name: "Upload ESP Image"
+        uses: actions/upload-artifact@v7
+        with:
+          name: esp-sheng
+          path: esp.img
+          retention-days: 14
+          if-no-files-found: error
 
       - name: "Upload RootFS Image"
         uses: actions/upload-artifact@v7
