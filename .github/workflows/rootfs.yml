@@ -243,9 +243,9 @@ jobs:
       # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
       # release tag is version-specific and resolved above.
       #
-      # boot.img: non-Plymouth single/dual builds take the prebuilt boot_sheng_*.img
-      # (downloaded separately below); everything else is packed here with
-      # mkbootimg so the cmdline matches.
+      # boot.img is always packed below with mkbootimg: its cmdline has to
+      # carry the SELinux LSM order until the kernel config lists selinux
+      # itself, so the release's prebuilt boot images are not used.
       - name: "Download sheng-fedora-packages RPMs"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -368,28 +368,6 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
-
-      # Non-Plymouth builds use the prebuilt boot image, which already has the
-      # right cmdline for single/dual boot.  Plymouth or a custom partition
-      # still need our own mkbootimg pass.
-      - name: "Download prebuilt boot image (no Plymouth)"
-        if: ${{ inputs.quiet_boot == false && (inputs.boot_mode == 'single (userdata)' || inputs.boot_mode == 'dual (linux)') }}
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          case "${{ inputs.boot_mode }}" in
-            'single (userdata)') BOOT_ASSET=boot_sheng_singleboot.img ;;
-            'dual (linux)')      BOOT_ASSET=boot_sheng_dualboot.img ;;
-          esac
-          gh release download "$PKG_RELEASE" \
-            --repo "$SHENG_PACKAGES_REPO" \
-            --pattern "$BOOT_ASSET" \
-            --dir . \
-            --clobber
-          mv "$BOOT_ASSET" prebuilt-boot.img
-          ls -l prebuilt-boot.img
-          echo "✓ using $BOOT_ASSET from the sheng-packages release"
 
       - name: "Parse Partition Label"
         id: partition
@@ -870,12 +848,17 @@ jobs:
           sudo chmod 440 "$ROOTFS_MOUNT/etc/sudoers.d/wheel"
           echo "✓ sudo configured for wheel group"
 
-      - name: "Disable SELinux"
+      - name: "Enable SELinux"
         run: |
+          # First boot runs permissive: /.autorelabel makes systemd relabel
+          # the rootfs and reboot once the labels are in place.  Enforcing can
+          # follow after that; the kernel needs selinux in CONFIG_LSM (or the
+          # lsm= cmdline written in Generate boot.img).
           sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
-          echo "SELINUX=disabled" | sudo tee "$ROOTFS_MOUNT/etc/selinux/config"
-          echo "SELINUXTYPE=targeted" | sudo tee -a "$ROOTFS_MOUNT/etc/selinux/config"
-          echo "✓ SELinux disabled"
+          printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' | \
+            sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
+          sudo touch "$ROOTFS_MOUNT/.autorelabel"
+          echo "✓ SELinux enabled (permissive, relabels on first boot)"
 
       - name: "Configure fstab"
         run: |
@@ -894,18 +877,13 @@ jobs:
 
       - name: "Generate boot.img"
         run: |
-          # Non-Plymouth builds already downloaded the prebuilt boot image,
-          # which carries the right cmdline for single/dual boot.  Everything
-          # else (Plymouth, custom partition, own kernel) is packed here
-          # so the cmdline and the kernel image match the rootfs.
-          if [ -f prebuilt-boot.img ]; then
-            cp prebuilt-boot.img boot.img
-            echo "✓ boot.img taken from the sheng-packages release"
-            exit 0
-          fi
-
+          # Always pack boot.img here.  The kernel's CONFIG_LSM does not
+          # include selinux yet, so the cmdline has to carry the full LSM
+          # order; the prebuilt boot images from the sheng-packages release
+          # cannot do that until the kernel config itself lists selinux.
           PARTITION="${{ steps.partition.outputs.label }}"
-          CMDLINE="root=PARTLABEL=$PARTITION"
+          CMDLINE="root=PARTLABEL=$PARTITION udmabuf.size_limit_mb=256"
+          CMDLINE="$CMDLINE lsm=landlock,lockdown,yama,loadpin,safesetid,ipe,selinux,bpf"
 
           if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
             CMDLINE="$CMDLINE quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
