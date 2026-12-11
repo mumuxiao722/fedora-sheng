@@ -54,7 +54,7 @@
 | **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。已配合 plasma-login-manager 测试可用。 | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
-| **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
+| **Quiet Boot** | 静默启动与 Plymouth：`on` 静默+splash，`off` 详细输出 | `on` / `off` | `on` |
 | **SELinux** | SELinux 模式。`permissive` 删除配置文件（libselinux 无配置时即 permissive）；`enforcing` 保留 Fedora 自带配置；`disabled` 完全关闭。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
@@ -81,7 +81,7 @@
 
 | 参数 | U-Boot 工作流 | 区别 |
 |------|----------------|------|
-| **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。普通工作流仍是 `true` / `false`，因为 `boot.img` 没有菜单。 |
+| **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。普通工作流只有 `on` / `off`，因为 `boot.img` 没有菜单。 |
 | **Boot mode** | `single (userdata)` | U-Boot 镜像是按 `userdata` 构建的；双系统（`linux`）需要另编一份。 |
 | **产物** | `rootfs.img` + `uboot-*.img` | 没有 `boot.img`；U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
 | **内核更新** | `dnf upgrade` | 直接更新 `/boot/sheng/vmlinuz` 和 `sheng.dtb`，`extlinux.conf` 不变。 |

@@ -54,7 +54,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Plasma Mobile** | Use Plasma Mobile shell instead of Plasma Desktop (only when Desktop=KDE Plasma). Tested working with plasma-login-manager. | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
-| **Quiet Boot** | Enable Plymouth splash screen and quiet boot messages | `true` / `false` | `true` |
+| **Quiet Boot** | Quiet boot and Plymouth: `on` = quiet/splash, `off` = verbose | `on` / `off` | `on` |
 | **SELinux** | SELinux mode. `permissive` removes the config (libselinux's default without one); `enforcing` keeps Fedora's config; `disabled` opts out. | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | Plymouth theme when Quiet Boot is on (only used when Quiet Boot is enabled) | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | Whether the created user should be logged in automatically | `true` / `false` | `true` |
@@ -81,7 +81,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 | Parameter | U-Boot workflow | Difference |
 |-----------|-----------------|------------|
-| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. The regular workflow keeps the `true` / `false` boolean because `boot.img` has no menu. |
+| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. The regular workflow only has `on` / `off` because `boot.img` has no menu. |
 | **Boot mode** | `single (userdata)` | The U-Boot image is built for `userdata`; dual (`linux`) needs another build. |
 | **Outputs** | `rootfs.img` + `uboot-*.img` | No `boot.img`; the U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
 | **Kernel updates** | `dnf upgrade` | `/boot/sheng/vmlinuz` and `sheng.dtb` update in place; `extlinux.conf` stays untouched. |
