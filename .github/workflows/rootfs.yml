@@ -705,6 +705,7 @@ jobs:
             else
               echo "✓ Plasma Login configured (autologin disabled; session selected at login)"
             fi
+          fi
 
       - name: "Set Graphical Target"
         if: ${{ inputs.desktop != 'server' }}
