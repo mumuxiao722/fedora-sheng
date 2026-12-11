@@ -11,11 +11,6 @@ env:
 on:
   workflow_dispatch:
     inputs:
-      read_known_issues:
-        description: '⚠️  Please read the "Known Issues" section in README.md before building'
-        type: boolean
-        default: true
-
       fedora_version:
         description: 'Fedora Version'
         type: choice
