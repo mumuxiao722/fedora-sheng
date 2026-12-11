@@ -280,6 +280,8 @@ jobs:
             --dir kernel/ \
             --clobber \
             --pattern 'kernel-sm8550-*.rpm'
+          # The upstream release also ships a kernel RPM; never install both.
+          rm -f rpms/kernel-sm8550-*.rpm
           cp kernel/kernel-sm8550-*.rpm rpms/
           gh release download "$UBOOT_TAG" \
             --repo "$UBOOT_REPO" \
