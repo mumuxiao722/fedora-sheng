@@ -147,9 +147,31 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 
 ### Partition Setup
 
-1. **Dual boot (keep existing OS)**  
-   Inside TWRP, use `parted` to shrink the `userdata` partition and create a new partition at the end, named e.g. `linux`.  
-   *The exact commands depend on your partition layout; only the concept is given here. A statically linked [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted) (32-bit ARM, sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`) is available in [alghiffaryfa19/Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng).*
+TWRP does not always ship `parted`. A statically linked build is included in this repository (32-bit ARM, sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`).
+
+1. **Dual boot (keep the existing OS)**  
+   This deletes and recreates `userdata`, so back up Android data first. The sizes below are for a 256 GB device — adjust the start offset and split point to your own layout.
+
+   ```bash
+   # from your computer
+   adb push parted /tmp
+
+   # in the TWRP shell
+   adb shell
+   chmod +x /tmp/parted
+   /tmp/parted /dev/block/sda
+   ```
+
+   Inside `parted`:
+
+   ```text
+   print                                  # note the userdata number (leftmost, e.g. 29)
+   rm 29                                  # delete userdata
+   mkpart userdata ext4 12.7GB 140.7GB    # 128 GB for Android
+   mkpart linux ext4 140.7GB -0MB         # the rest for Fedora
+   print                                  # verify: 29 = userdata, 30 = linux
+   quit
+   ```
 
 2. **Single boot (replace OS completely)**  
    Use the `userdata` partition directly for Fedora (erasing all previous data).
@@ -198,7 +220,7 @@ This project benefits from the following outstanding work and community support:
 
 - **[map220v](https://github.com/map220v)** – for TWRP, the mainline kernel port and many device-specific adaptations that make Linux run on the Xiaomi Pad 6S Pro (sheng)
 - **[ianchb](https://github.com/ianchb)** – for maintaining the [debian-sheng](https://github.com/ianchb/debian-sheng) project, userspace drivers and various device-specific packages, from which this project is derived
-- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file)
+- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file) and the statically linked `parted` used for repartitioning
 - **[slhssb](https://github.com/slhssb)** – for the keyboard backlight driver (xiaomi-sheng-keyboard-backlight)
 - **[GhfunNiHe](https://github.com/GhfunNiHe)** – for the automatic partition resize (growfs) implementation, and for [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages), which now provides the kernel, firmware and device packages used by this rootfs
 - **[code002-2](https://github.com/code002-2)** – for the WiFi firmware warning reference

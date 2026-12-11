@@ -146,9 +146,31 @@
 
 ### 分区设置
 
+TWRP 不一定自带 `parted`。仓库里附带了静态编译版本（32 位 ARM，sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`）。
+
 1. **双启动（保留现有系统）**  
-   在 TWRP 中，使用 `parted` 缩小 `userdata` 分区并在末尾创建新分区，例如命名为 `linux`。  
-   *具体命令取决于你的分区布局，这里只给出思路。[alghiffaryfa19/Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) 里有一个静态编译的 [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted)（32 位 ARM，sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`）。*
+   这会删除并重建 `userdata`，请先备份 Android 数据。下面以 256G 设备为例，起始偏移和分界点请按自己的分区布局调整。
+
+   ```bash
+   # 在电脑上
+   adb push parted /tmp
+
+   # 在 TWRP 终端里
+   adb shell
+   chmod +x /tmp/parted
+   /tmp/parted /dev/block/sda
+   ```
+
+   `parted` 里依次执行：
+
+   ```text
+   print                                  # 查看分区，记下 userdata 编号（最左边，例如 29）
+   rm 29                                  # 删除 userdata
+   mkpart userdata ext4 12.7GB 140.7GB    # Android 128G
+   mkpart linux ext4 140.7GB -0MB         # 剩余空间给 Fedora
+   print                                  # 确认：29 = userdata，30 = linux
+   quit
+   ```
 
 2. **单启动（完全替换系统）**  
    直接使用 `userdata` 分区安装 Fedora（将擦除所有先前数据）。
@@ -197,7 +219,7 @@ fastboot reboot
 
 - **[map220v](https://github.com/map220v)** – TWRP、主线内核移植以及使 Linux 能够在小米平板 6S Pro (sheng) 上运行的众多设备特定适配
 - **[ianchb](https://github.com/ianchb)** – 维护 [debian-sheng](https://github.com/ianchb/debian-sheng) 项目、用户态驱动以及各种设备特定软件包，本项目基于此衍生
-- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file）
+- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file），以及用于调整分区的静态编译 `parted`
 - **[slhssb](https://github.com/slhssb)** – 键盘背光驱动（xiaomi-sheng-keyboard-backlight）
 - **[GhfunNiHe](https://github.com/GhfunNiHe)** – 自动分区扩容（growfs）实现，以及 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，本 rootfs 的内核、固件和设备包现在都来自这里
 - **[code002-2](https://github.com/code002-2)** – WiFi 固件警告参考
