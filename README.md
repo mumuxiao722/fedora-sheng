@@ -4,17 +4,20 @@
 
 > **Project Status**  
 > This project is still in its **early development stage**. Functionality may be incomplete and build results may contain unknown issues.  
-> **Project Status**  
-> This project is still in its **early development stage**. Functionality may be incomplete and build results may contain unknown issues.  
 > If you encounter any problems, please open an [Issue](https://github.com/mumuxiao722/fedora-sheng/issues).
 
 ---
 
-> **Fedora 44 users: use the `fc44-sheng-packages` branch**  
-> That branch builds the image from
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
-> and is the recommended path for Fedora 44. `main` keeps the self-built
-> 44/45/rawhide setup.
+> **Branch notice (`fc44-sheng-packages`)**  
+> This branch takes every device package from
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages),
+> using its per-version releases (`fedora-44-rpm`, `fedora-45-rpm`,
+> `fedora-rawhide-rpm`), plus our own `iio-sensor-proxy-ssc` build. The only
+> RPM still built here is `xiaomi-sheng-keyboard-backlight`.
+>
+> Non-Plymouth single/dual builds reuse the prebuilt `boot_sheng_*boot.img`
+> from the packages release; Plymouth and custom partitions are packed here
+> with `mkbootimg`.
 
 ---
 
@@ -82,22 +85,11 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 > 
 > **Fedora 45 and rawhide are fully supported for GNOME Mobile as of October 2026.**
 
-### Kernel
+### Kernel and firmware
 
-| Parameter | Description | Options | Default |
-|-----------|-------------|---------|---------|
-| **Kernel Source** | Use prebuilt kernel or build from source | `prebuilt` / `custom_build` | `prebuilt` |
-| **Kernel Prebuilt Source** | Where to get the prebuilt kernel (only when prebuilt) | `upstream` / `own` | `upstream` |
-| **Kernel Repo URL** | Git repo for kernel source (only when custom_build) | valid Git URL | `https://github.com/ianchb/sm8550-mainline` |
-| **Kernel Branch** | Kernel branch name or release tag (custom_build: upstream branch to clone; prebuilt: release tag to download) | branch name / tag | `sheng-7.3.4` |
-| **Kernel Config** | Config file path in repo (only when custom_build) | file path | `sm8550.config` |
-
-### Firmware
-
-| Parameter | Description | Options | Default |
-|-----------|-------------|---------|---------|
-| **Firmware Repo URL** | Git repository URL for device firmware files | valid Git URL | `https://github.com/ianchb/sheng-firmware` |
-| **Firmware Branch** | Branch to checkout from the firmware repository | branch name | `master` |
+The kernel (`kernel-sm8550`) and firmware are not configurable inputs: they
+come from the release named by `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG`
+in `.github/workflows/rootfs.yml`.  Point those at a fork to change them.
 
 > **Notes**  
 > - To use a custom password, you **must** create a repository secret named `ROOTFS_PASSWORD` before running the workflow.  
@@ -106,25 +98,14 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 
 ---
 
-## Custom Kernel Build
+## Custom Kernel
 
-If you want to use a custom kernel instead of the prebuilt one:
+This repo no longer builds a kernel itself. To use your own kernel:
 
-### Option 1: Build from source via workflow
-
-1. Set **Kernel Source** to `custom_build`
-2. Fill in **Kernel Repo URL**, **Kernel Branch**, and **Kernel Config**
-3. Run the workflow — it will compile the kernel and include it in the artifacts
-
-### Option 2: Use your own prebuilt kernel RPM
-
-1. Run a `custom_build` workflow to build the kernel
-2. Download the `kernel-sheng.zip` artifact from the Actions run
-3. Create a release with any tag name you like (e.g. `my-kernel-v1`)
-4. Upload the `kernel-sheng.zip` to that release (file **must** be named `kernel-sheng.zip`)
-5. Set **Kernel Source** to `prebuilt`, **Kernel Prebuilt Source** to `own`
-6. Enter your tag name in **Kernel Branch**
-7. Run the workflow — it will download the kernel RPM from your release
+1. Fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
+2. Change `kernel-sm8550/kernel-sm8550.spec` (version, config, patches) and build it there
+3. Publish a release containing `kernel-sm8550-*.rpm`
+4. Point `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG` in `.github/workflows/rootfs.yml` at your fork
 
 ---
 
@@ -214,7 +195,7 @@ This project benefits from the following outstanding work and community support:
 - **[ianchb](https://github.com/ianchb)** – for maintaining the [debian-sheng](https://github.com/ianchb/debian-sheng) project, userspace drivers and various device-specific packages, from which this project is derived
 - **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file)
 - **[slhssb](https://github.com/slhssb)** – for the keyboard backlight driver (xiaomi-sheng-keyboard-backlight)
-- **[GhfunNiHe](https://github.com/GhfunNiHe)** – for the automatic partition resize (growfs) implementation, taken from [debian-sheng](https://github.com/ianchb/debian-sheng)
+- **[GhfunNiHe](https://github.com/GhfunNiHe)** – for the automatic partition resize (growfs) implementation, and for [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages), which now provides the kernel, firmware and device packages used by this rootfs
 - **[code002-2](https://github.com/code002-2)** – for the WiFi firmware warning reference
 - **[DotRedstone](https://github.com/DotRedstone)** – for the [nixos-sheng](https://github.com/DotRedstone/nixos-sheng) project, whose `fake-tablet-mode` lid blanking, `sheng-power-key-display-toggle` service and `docs/hall-sensor-rotation.md` debugging notes form the basis of the cover/power-key handling in the [`sheng-gnome-fix`](https://github.com/mumuxiao722/sheng-gnome-fix) package
 - **[CFM880](https://github.com/CFM880)** – for [nabu-accelerometer](https://github.com/CFM880/nabu-accelerometer), whose `userspace/nabu-tablet-mode.c` (GPL-2.0-only) is the source of the new tablet-mode core in `sheng-gnome-fix`

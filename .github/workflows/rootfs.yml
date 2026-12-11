@@ -3,6 +3,14 @@
 
 name: Build Fedora RootFS
 
+# Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
+# of being built here.  Keep the pin in one place: both jobs read these.
+env:
+  SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
+  # Packages we had to change ourselves (audio softdep, audio-init unmask).
+  SHENG_FIXES_REPO: mumuxiao722/sheng-fedora-packages
+  SHENG_FIXES_TAG: sheng-fixes
+
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +26,7 @@ on:
           - 44
           - 45
           - rawhide
-        default: '45'
+        default: '44'
 
       install_dnf_plugins:
         description: 'Install dnf-plugins-core (needed for COPR)'
@@ -129,291 +137,30 @@ on:
           - 'plymouth-theme-fade-in'
         default: 'default'
 
-      kernel_source:
-        description: |
-          Kernel Source:
-          - prebuilt: Use prebuilt kernel RPM
-          - custom_build: Build from source
-        type: choice
-        options:
-          - 'prebuilt'
-          - 'custom_build'
-        default: 'prebuilt'
-
-      kernel_prebuilt:
-        description: 'Prebuilt kernel source (only when kernel_source=prebuilt)'
-        type: choice
-        options:
-          - 'upstream'
-          - 'own'
-        default: 'upstream'
-
-      kernel_repo:
-        description: 'Kernel Repo URL (only when kernel_source=custom_build)'
-        type: string
-        required: false
-        default: 'https://github.com/ianchb/sm8550-mainline'
-
-      kernel_branch:
-        description: 'Kernel branch name or release tag (custom_build: upstream branch, prebuilt: release tag)'
-        type: string
-        required: false
-        default: 'sheng-7.3.4'
-
-      kernel_config:
-        description: 'Kernel Config file path in repo (only when kernel_source=custom_build)'
-        type: string
-        required: false
-        default: 'sm8550.config'
-
-      firmware_repo:
-        description: 'Firmware Repo URL'
-        type: string
-        required: false
-        default: 'https://github.com/ianchb/sheng-firmware'
-
-      firmware_branch:
-        description: 'Firmware Branch'
-        type: string
-        required: false
-        default: 'master'
-
 jobs:
   # ==========================================================================
-  # Build Kernel
-  # ==========================================================================
-  build-kernel:
-    name: "Build Custom Kernel"
-    runs-on: ubuntu-24.04-arm
-    if: ${{ inputs.kernel_source == 'custom_build' }}
-
-    env:
-      CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: 2G
-      CCACHE_COMPILERCHECK: content
-      CCACHE_BASEDIR: ${{ github.workspace }}
-      CCACHE_NOHASHDIR: "true"
-      CCACHE_SLOPPINESS: time_macros,pch_defines,include_file_mtime
-
-    steps:
-      - name: "Checkout Repo"
-        uses: actions/checkout@v7
-
-      - name: "Install Build Tools"
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            build-essential flex bison libssl-dev libelf-dev bc \
-            cpio kmod libncurses-dev rpm \
-            clang llvm lld ccache
-          echo "✓ Build tools installed"
-
-      - name: "Restore ccache"
-        id: kernel-cache-restore
-        uses: actions/cache/restore@v5
-        with:
-          path: ${{ github.workspace }}/.ccache
-          key: ccache-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
-          restore-keys: |
-            ccache-${{ runner.os }}-${{ runner.arch }}-
-
-      - name: "Reset ccache stats"
-        run: ccache -z
-
-      - name: "Clone Kernel Source"
-        run: |
-          git clone "${{ inputs.kernel_repo }}" \
-            --branch "${{ inputs.kernel_branch }}" \
-            --depth 1 \
-            linux
-          echo "✓ Kernel source cloned"
-
-      - name: "Build Kernel"
-        id: build
-        run: |
-          cd linux
-          cp "${{ github.workspace }}/${{ inputs.kernel_config }}" .config
-
-          export CC="ccache clang"
-          export CXX="ccache clang++"
-
-          make -j$(nproc) ARCH=arm64 LLVM=1
-
-          KVER="$(make kernelrelease -s)"
-          echo "kernel_version=$KVER" >> $GITHUB_OUTPUT
-          echo "  Kernel version: $KVER"
-
-          make -j$(nproc) ARCH=arm64 LLVM=1 \
-            INSTALL_MOD_PATH="${{ github.workspace }}/kernel-staging" \
-            modules_install
-
-          echo "✓ Kernel build complete"
-
-          mkdir -p "${{ github.workspace }}/kernel-staging/boot"
-          install -Dm644 arch/arm64/boot/Image.gz \
-            "${{ github.workspace }}/kernel-staging/boot/Image.gz"
-          install -Dm644 arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb \
-            "${{ github.workspace }}/kernel-staging/boot/sm8550-xiaomi-sheng.dtb"
-          install -Dm644 .config \
-            "${{ github.workspace }}/kernel-staging/boot/config-${KVER}"
-
-          cd "${{ github.workspace }}"
-          cat linux/arch/arm64/boot/Image.gz \
-              linux/arch/arm64/boot/dts/qcom/sm8550-xiaomi-sheng.dtb \
-            > Image.gz-dtb_sheng
-          cp Image.gz-dtb_sheng "${{ github.workspace }}/kernel-staging/boot/"
-
-      - name: "Package Kernel RPM"
-        run: |
-          KREL="${{ inputs.kernel_branch }}"
-          KREL="${KREL#*-}"
-          TOPDIR="${{ github.workspace }}/rpmbuild"
-          mkdir -p "$TOPDIR"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
-
-          cp rpms/kernel-sheng.spec "$TOPDIR/SPECS/kernel-sheng.spec"
-
-          cd "${{ github.workspace }}/kernel-staging"
-          mkdir -p "kernel-sheng-${KREL}"
-          mv boot lib "kernel-sheng-${KREL}/"
-          tar -czf "$TOPDIR/SOURCES/kernel-sheng-${KREL}.tar.gz" "kernel-sheng-${KREL}"
-
-          cd "$TOPDIR"
-          rpmbuild --define "_topdir $TOPDIR" \
-                   --define "_kernel_version ${KREL}" \
-                   --define "_kernel_repo ${{ inputs.kernel_repo }}" \
-                   --define "_kernel_config ${{ github.workspace }}/${{ inputs.kernel_config }}" \
-                   --nodeps -ba SPECS/kernel-sheng.spec
-          echo "✓ Kernel RPM packaged (${KREL})"
-          ls -la RPMS/aarch64/
-
-      - name: "Upload Kernel Artifact"
-        uses: actions/upload-artifact@v7
-        with:
-          name: kernel-sheng
-          path: rpmbuild/RPMS/aarch64/kernel-sheng-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Save ccache"
-        if: ${{ always() && steps.kernel-cache-restore.outputs.cache-hit != 'true' }}
-        uses: actions/cache/save@v5
-        with:
-          path: ${{ github.workspace }}/.ccache
-          key: ${{ steps.kernel-cache-restore.outputs.cache-primary-key }}
-
-  # ==========================================================================
-  # Build Custom RPMs (in Fedora container)
+  # Build the one RPM that sheng-fedora-packages does not ship
   # ==========================================================================
   build-rpms:
-    name: "Build Custom RPMs"
+    name: "Build Keyboard Backlight RPM"
     runs-on: ubuntu-24.04-arm
 
     steps:
       - name: "Checkout Repo"
         uses: actions/checkout@v7
 
-      - name: "Build RPMs in Fedora Container"
+      - name: "Build RPM in Fedora Container"
         run: |
           FEDORA_VERSION=${{ inputs.fedora_version }}
-          if [ "$FEDORA_VERSION" = "rawhide" ]; then
-            RPM_SUFFIX="fc46"
-          else
-            RPM_SUFFIX="fc${FEDORA_VERSION}"
-          fi
-          echo "RPM_SUFFIX=${RPM_SUFFIX}" >> $GITHUB_ENV
+          echo "RPM_SUFFIX=fc${FEDORA_VERSION}" >> $GITHUB_ENV
 
           podman pull registry.fedoraproject.org/fedora:${FEDORA_VERSION}
 
           podman run --rm \
             -v "${{ github.workspace }}:/workspace" \
             -w /workspace \
-            -e FIRMWARE_REPO="${{ inputs.firmware_repo }}" \
-            -e FIRMWARE_BRANCH="${{ inputs.firmware_branch }}" \
             registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
             bash /workspace/.github/build-rpms.sh "${FEDORA_VERSION}"
-
-      - name: "Clean debuginfo/devel RPMs"
-        run: find rpmbuild/RPMS -name "*-debuginfo-*" -o -name "*-devel-*" | xargs rm -f
-
-      - name: "Upload libssc RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: libssc-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/libssc-[0-9]*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload fastrpc RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: fastrpc-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/fastrpc-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload xiaomi-sheng-thp RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-sheng-thp-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/xiaomi-sheng-thp-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload xiaomi-sheng-keyboard-helper RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-sheng-keyboard-helper-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/xiaomi-sheng-keyboard-helper-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload iio-sensor-proxy RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: iio-sensor-proxy-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/iio-sensor-proxy-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload firmware-xiaomi-sheng RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: firmware-xiaomi-sheng-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/firmware-xiaomi-sheng-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload sheng-audio-fix RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: sheng-audio-fix-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/sheng-audio-fix-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload sheng-devauth RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: sheng-devauth-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/sheng-devauth-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload xiaomi-mipps-auth RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-mipps-auth-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/xiaomi-mipps-auth-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload xiaomi-charger-mode RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-charger-mode-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/xiaomi-charger-mode-*.rpm
-          retention-days: 3
-          if-no-files-found: error
 
       - name: "Upload xiaomi-sheng-keyboard-backlight RPM"
         uses: actions/upload-artifact@v7
@@ -423,38 +170,6 @@ jobs:
           retention-days: 3
           if-no-files-found: error
 
-      - name: "Upload sheng-sensors RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: sheng-sensors-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/sheng-sensors-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload alsa-xiaomi-sheng RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: alsa-xiaomi-sheng-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/alsa-xiaomi-sheng-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-      - name: "Upload xiaomi-pen-status RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-pen-status-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/xiaomi-pen-status-*.rpm
-          retention-days: 3
-          if-no-files-found: warn
-
-      - name: "Upload xiaomi-sheng-fingerprint RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-sheng-fingerprint-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/aarch64/xiaomi-sheng-fingerprint-*.rpm
-          retention-days: 3
-          if-no-files-found: warn
-
 
   # ==========================================================================
   # Build RootFS
@@ -462,8 +177,8 @@ jobs:
   build-rootfs:
     name: "Build Fedora RootFS"
     runs-on: ubuntu-24.04-arm
-    needs: [build-rpms, build-kernel]
-    if: ${{ !cancelled() && needs.build-rpms.result == 'success' && (needs.build-kernel.result == 'success' || needs.build-kernel.result == 'skipped') }}
+    needs: build-rpms
+    if: ${{ !cancelled() && needs.build-rpms.result == 'success' }}
 
     env:
       ROOTFS_MOUNT: /mnt/rootfs
@@ -484,6 +199,76 @@ jobs:
         with:
           path: rpms/
           merge-multiple: true
+
+      - name: "Resolve package release"
+        run: |
+          case "${{ inputs.fedora_version }}" in
+            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
+            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
+            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+          esac
+          echo "✓ package release resolved"
+
+      # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
+      # release tag is version-specific and resolved above.
+      #
+      # boot.img: non-Plymouth single/dual builds take the prebuilt boot_sheng_*.img
+      # (downloaded separately below); everything else is packed here with
+      # mkbootimg so the cmdline matches.
+      - name: "Download sheng-fedora-packages RPMs"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          gh release download "$PKG_RELEASE" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --dir rpms/ \
+            --clobber \
+            --pattern 'alsa-xiaomi-sheng-*.rpm' \
+            --pattern 'libssc-*.rpm' \
+            --pattern 'sheng-sensors-*.rpm' \
+            --pattern 'sheng-fedora-configs-*.rpm' \
+            --pattern 'sheng-devauth-*.rpm' \
+            --pattern 'xiaomi-charger-mode-*.rpm' \
+            --pattern 'xiaomi-mipps-auth-*.rpm' \
+            --pattern 'xiaomi-pen-status-*.rpm' \
+            --pattern 'xiaomi-sheng-fingerprint-*.rpm' \
+            --pattern 'xiaomi-sheng-firmware-*.rpm' \
+            --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
+            --pattern 'xiaomi-sheng-thp-*.rpm' \
+            --pattern 'kernel-sm8550-*.rpm' \
+            --pattern 'qualcomm-iris-vaapi-*.rpm'
+          for required in \
+            'rpms/alsa-xiaomi-sheng-*.rpm' \
+            'rpms/libssc-[0-9]*.rpm' \
+            'rpms/sheng-sensors-*.rpm' \
+            'rpms/sheng-fedora-configs-*.rpm' \
+            'rpms/sheng-devauth-*.rpm' \
+            'rpms/xiaomi-charger-mode-*.rpm' \
+            'rpms/xiaomi-mipps-auth-*.rpm' \
+            'rpms/xiaomi-pen-status-*.rpm' \
+            'rpms/xiaomi-sheng-fingerprint-*.rpm' \
+            'rpms/xiaomi-sheng-firmware-*.rpm' \
+            'rpms/xiaomi-sheng-keyboard-helper-*.rpm' \
+            'rpms/xiaomi-sheng-thp-*.rpm'; do
+            compgen -G "$required" >/dev/null \
+              || { echo "::error::no match for $required"; exit 1; }
+          done
+          compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
+            || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
+
+          # Upstream no longer ships an iio proxy; our fork's build carries
+          # the bare iio-sensor-proxy provide that gnome-settings-daemon needs.
+          gh release download "$SHENG_FIXES_TAG" \
+            --repo "$SHENG_FIXES_REPO" \
+            --pattern "iio-sensor-proxy-ssc-*.$PKG_DIST.*.rpm" \
+            --dir rpms/ \
+            --clobber
+          compgen -G 'rpms/iio-sensor-proxy-ssc-*.rpm' >/dev/null \
+            || { echo "::error::no iio-sensor-proxy-ssc RPM for $PKG_DIST"; exit 1; }
+
+          ls -l rpms/*.rpm
+          echo "✓ sheng-fedora-packages RPMs downloaded ($PKG_RELEASE)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -561,38 +346,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 
-      - name: "Download Kernel Artifact (custom_build)"
-        if: ${{ inputs.kernel_source == 'custom_build' }}
-        uses: actions/download-artifact@v8
-        with:
-          name: kernel-sheng
-          path: rpms/
-
-      - name: "Download Kernel RPM (prebuilt upstream)"
-        if: ${{ inputs.kernel_source == 'prebuilt' && inputs.kernel_prebuilt == 'upstream' }}
-        run: |
-          gh release download "${{ inputs.kernel_branch }}" \
-            --repo mumuxiao722/fedora-sheng \
-            --pattern "kernel-sheng.zip" \
-            --dir rpms/ \
-            --clobber
-          cd rpms && unzip -o kernel-sheng.zip && cd ..
-          echo "✓ Kernel RPM downloaded from upstream (${{ inputs.kernel_branch }})"
+      # Non-Plymouth builds use the prebuilt boot image, which already has the
+      # right cmdline for single/dual boot.  Plymouth or a custom partition
+      # still need our own mkbootimg pass.
+      - name: "Download prebuilt boot image (no Plymouth)"
+        if: ${{ inputs.quiet_boot == false && (inputs.boot_mode == 'single (userdata)' || inputs.boot_mode == 'dual (linux)') }}
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: "Download Kernel RPM (prebuilt own)"
-        if: ${{ inputs.kernel_source == 'prebuilt' && inputs.kernel_prebuilt == 'own' }}
         run: |
-          gh release download "${{ inputs.kernel_branch }}" \
-            --repo "${{ github.repository }}" \
-            --pattern "kernel-sheng.zip" \
-            --dir rpms/ \
+          set -euo pipefail
+          case "${{ inputs.boot_mode }}" in
+            'single (userdata)') BOOT_ASSET=boot_sheng_singleboot.img ;;
+            'dual (linux)')      BOOT_ASSET=boot_sheng_dualboot.img ;;
+          esac
+          gh release download "$PKG_RELEASE" \
+            --repo "$SHENG_PACKAGES_REPO" \
+            --pattern "$BOOT_ASSET" \
+            --dir . \
             --clobber
-          cd rpms && unzip -o kernel-sheng.zip && cd ..
-          echo "✓ Kernel RPM downloaded from own release (${{ inputs.kernel_branch }})"
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          mv "$BOOT_ASSET" prebuilt-boot.img
+          ls -l prebuilt-boot.img
+          echo "✓ using $BOOT_ASSET from the sheng-packages release"
 
       - name: "Parse Partition Label"
         id: partition
@@ -637,24 +411,8 @@ jobs:
           esac
           echo "✓ DE name set"
 
-      - name: "Parse Kernel Source"
-        id: kernel
-        run: |
-          if [[ "${{ inputs.kernel_source }}" == "custom_build" ]]; then
-            echo "name=custom" >> $GITHUB_OUTPUT
-          elif [[ "${{ inputs.kernel_prebuilt }}" == "upstream" ]]; then
-            echo "name=upstream" >> $GITHUB_OUTPUT
-          else
-            echo "name=own" >> $GITHUB_OUTPUT
-          fi
-          echo "✓ Kernel source name set"
-
       - name: "Verify Arguments"
         run: |
-          if [ "${{ inputs.boot_mode }}" = "custom" ] && [ "${{ inputs.kernel_source }}" != "custom_build" ]; then
-            echo "::error::Custom boot mode requires kernel_source=custom_build"
-            exit 1
-          fi
           if [ "${{ inputs.boot_mode }}" = "custom" ] && [ -z "${{ inputs.custom_partition }}" ]; then
             echo "::error::Custom boot mode requires custom_partition to be set"
             exit 1
@@ -676,6 +434,10 @@ jobs:
       - name: "Install Fedora via DNF"
         run: |
           FEDORA_VERSION=${{ inputs.fedora_version }}
+          # iio-sensor-proxy-ssc (from sheng-fedora-packages) Provides
+          # iio-sensor-proxy and Conflicts with Fedora's package of the same
+          # name, so keep Fedora's copy out of every transaction from the
+          # start, not just at custom-RPM install time.
           sudo podman run --rm \
             -v "/mnt/rootfs:/mnt/rootfs" \
             registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
@@ -685,6 +447,7 @@ jobs:
               --use-host-config \
               --setopt=install_weak_deps=False \
               --setopt=tsflags=nodocs \
+              --exclude=iio-sensor-proxy \
               install -y \
               @core \
               systemd systemd-sysv \
@@ -715,19 +478,54 @@ jobs:
 
       - name: "Install Custom RPMs"
         run: |
-          # xiaomi-sheng + sheng-gnome-fix (GNOME, from its Release) + denial
-          # (from upstream's release when desktop=Denial), all merged into rpms/.
+          # Every device RPM (sheng-fedora-packages), our iio-sensor-proxy-ssc
+          # and sheng-fedora-configs fixes, sheng-gnome-fix and denial are
+          # merged into rpms/.
+          #
+          # sheng-sensors no longer Requires iio-sensor-proxy, so the proxy has
+          # to come in through the glob above; check it afterwards instead of
+          # relying on dependencies.
           cp rpms/*.rpm "$ROOTFS_MOUNT/tmp/"
           sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
           sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
-          echo "✓ Custom RPMs installed"
 
-      - name: "Versionlock iio-sensor-proxy"
+          sudo chroot "$ROOTFS_MOUNT" bash -c '
+            set -e
+            rpm -q libssc iio-sensor-proxy-ssc sheng-sensors sheng-fedora-configs alsa-utils \
+              alsa-xiaomi-sheng sheng-devauth \
+              xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
+              xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
+              xiaomi-sheng-fingerprint xiaomi-sheng-keyboard-backlight \
+              fastrpc fastrpc-services
+            if rpm -q iio-sensor-proxy >/dev/null 2>&1; then
+              echo "::error::Fedora official iio-sensor-proxy got installed"
+              exit 1
+            fi
+            test "$(rpm -q --qf %{VERSION} iio-sensor-proxy-ssc)" = "3.9"
+            rpm -q sheng-fedora-configs | grep -q '1-5'
+            rpm -q alsa-xiaomi-sheng | grep -q '1.0-3'
+            readlink /usr/share/hexagon-dsp | grep -qx qcom
+          '
+
+          KERNEL_PKG="kernel-sm8550"
+          sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
+          echo "✓ Custom RPMs installed and verified"
+
+      - name: "Exclude official iio-sensor-proxy"
         run: |
-          # Lock iio-sensor-proxy to prevent Fedora repo updates from overwriting our custom build
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y python3-dnf-plugin-versionlock
-          sudo chroot "$ROOTFS_MOUNT" dnf versionlock add iio-sensor-proxy
-          echo "✓ iio-sensor-proxy versionlocked"
+          # The exclude above only covers the podman transaction. Every later
+          # dnf run happens inside the chroot, so pin it in dnf.conf as well.
+          # The image ships our SSC-enabled iio-sensor-proxy-ssc; Fedora's
+          # build has no SSC support, so an upgrade must never replace it.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
+          if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
+            sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+            sudo sed -i '/^\[main\]/a exclude=iio-sensor-proxy' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
+          else
+            printf '[main]\nexclude=iio-sensor-proxy\n' | \
+              sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null
+          fi
+          echo "✓ Fedora's iio-sensor-proxy excluded in the chroot"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
@@ -974,6 +772,10 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
           sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
+          # sheng-audio-init comes from sheng-fedora-configs and is required:
+          # on-device testing showed audio only works with it enabled.  Its
+          # %post already enables it; make that explicit here so a future
+          # %post change cannot silently drop it.
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
           echo "✓ Services enabled"
 
@@ -1007,6 +809,16 @@ jobs:
 
       - name: "Generate boot.img"
         run: |
+          # Non-Plymouth builds already downloaded the prebuilt boot image,
+          # which carries the right cmdline for single/dual boot.  Everything
+          # else (Plymouth, custom partition, own kernel) is packed here
+          # so the cmdline and the kernel image match the rootfs.
+          if [ -f prebuilt-boot.img ]; then
+            cp prebuilt-boot.img boot.img
+            echo "✓ boot.img taken from the sheng-packages release"
+            exit 0
+          fi
+
           PARTITION="${{ steps.partition.outputs.label }}"
           CMDLINE="root=PARTLABEL=$PARTITION"
 
@@ -1014,9 +826,22 @@ jobs:
             CMDLINE="$CMDLINE quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
           fi
 
-          cat "$ROOTFS_MOUNT/boot/Image.gz" \
-              "$ROOTFS_MOUNT/boot/sm8550-xiaomi-sheng.dtb" \
-            > Image.gz-dtb_sheng
+          # kernel-sheng installs an unversioned /boot/Image.gz-dtb_sheng;
+          # kernel-sm8550 from sheng-fedora-packages installs the same
+          # Image.gz+DTB blob with a release suffix.  Prefer ours, otherwise
+          # take the newest versioned one.
+          if [ -f "$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng" ]; then
+            KERNEL_IMAGE="$ROOTFS_MOUNT/boot/Image.gz-dtb_sheng"
+          else
+            KERNEL_IMAGE=$(ls -1 "$ROOTFS_MOUNT"/boot/Image.gz-dtb_sheng-* 2>/dev/null | sort -V | tail -1)
+          fi
+          if [ -z "$KERNEL_IMAGE" ]; then
+            echo "::error::no Image.gz-dtb_sheng in /boot (kernel package missing?)"
+            ls -l "$ROOTFS_MOUNT/boot" || true
+            exit 1
+          fi
+          echo "  Kernel image: $(basename "$KERNEL_IMAGE")"
+          cp "$KERNEL_IMAGE" Image.gz-dtb_sheng
 
           chmod +x mkbootimg
           ./mkbootimg \
@@ -1050,7 +875,8 @@ jobs:
 
           # fastboot parses raw ext4 images as sparse first and prints
           # "Invalid sparse file format at header magic" before falling back.
-          # Ship a real sparse image so the flash is quiet and faster.
+          # Ship a real sparse image so the flash is quiet and faster; fastboot
+          # understands it natively.
           if command -v img2simg >/dev/null 2>&1; then
             img2simg rootfs.img rootfs.sparse.img
             mv rootfs.sparse.img rootfs.img
@@ -1063,7 +889,7 @@ jobs:
       - name: "Upload Boot Image"
         uses: actions/upload-artifact@v7
         with:
-          name: boot-${{ steps.kernel.outputs.name }}-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
+          name: boot-sheng-packages-${{ steps.partition.outputs.label }}${{ steps.quiet.outputs.enabled == 'true' && '-plymouth' || '' }}
           path: boot.img
           retention-days: 14
           if-no-files-found: warn

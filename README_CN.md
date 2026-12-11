@@ -4,16 +4,19 @@
 
 > **项目状态**  
 > 本项目仍处于**早期开发阶段**，功能可能不完整，构建结果可能存在未知问题。  
-> **项目状态**  
-> 本项目仍处于**早期开发阶段**，功能可能不完整，构建结果可能存在未知问题。  
 > 如果遇到任何问题，请提交 [Issue](https://github.com/mumuxiao722/fedora-sheng/issues)。
 
 ---
 
-> **Fedora 44 用户：请使用 `fc44-sheng-packages` 分支**  
-> 该分支基于
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
-> 构建镜像，是 Fedora 44 的推荐路径。`main` 继续保留 44/45/rawhide 的自建方案。
+> **分支说明（`fc44-sheng-packages`）**  
+> 本分支的设备包全部来自
+> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，
+> 按 Fedora 版本使用对应的 Release（`fedora-44-rpm`、`fedora-45-rpm`、
+> `fedora-rawhide-rpm`），另外使用本仓库构建的 `iio-sensor-proxy-ssc`。
+> 本仓库仍只构建 `xiaomi-sheng-keyboard-backlight` 一个 RPM。
+>
+> 非 Plymouth 的单启动/双启动直接使用 Release 里预构建的
+> `boot_sheng_*boot.img`；Plymouth 和自定义分区才由本仓库用 `mkbootimg` 生成。
 
 ---
 
@@ -81,22 +84,11 @@
 > 
 > **截至 2026 年 10 月，Fedora 45 与 rawhide 完全支持 GNOME Mobile。**
 
-### 内核设置
+### 内核与固件
 
-| 参数 | 说明 | 选项 | 默认值 |
-|------|------|------|--------|
-| **Kernel Source** | 使用预构建内核还是从源码构建 | `prebuilt` / `custom_build` | `prebuilt` |
-| **Kernel Prebuilt Source** | 预构建内核来源（仅 prebuilt 时） | `upstream` / `own` | `upstream` |
-| **Kernel Repo URL** | 内核源码仓库地址（仅 custom_build 时） | 有效的 Git URL | `https://github.com/ianchb/sm8550-mainline` |
-| **Kernel Branch** | 内核分支名或 release tag（custom_build: 上游分支名；prebuilt: 要下载的 release tag） | 分支名 / tag | `sheng-7.3.4` |
-| **Kernel Config** | 仓库中的配置文件路径（仅 custom_build 时） | 文件路径 | `sm8550.config` |
-
-### 固件设置
-
-| 参数 | 说明 | 选项 | 默认值 |
-|------|------|------|--------|
-| **Firmware Repo URL** | 设备固件文件的 Git 仓库 URL | 有效的 Git URL | `https://github.com/ianchb/sheng-firmware` |
-| **Firmware Branch** | 从固件仓库检出的分支 | 分支名称 | `master` |
+内核（`kernel-sm8550`）和固件不再作为输入项，统一来自
+`.github/workflows/rootfs.yml` 里 `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG`
+指向的 Release。要换内核或固件就指向自己的 fork。
 
 > **注意**  
 > - 要使用自定义密码，您**必须**在运行工作流之前创建名为 `ROOTFS_PASSWORD` 的仓库密钥。  
@@ -105,25 +97,14 @@
 
 ---
 
-## 自定义内核构建
+## 自定义内核
 
-如果您想使用自定义内核而非预构建内核：
+本仓库不再自己构建内核。要使用自己的内核：
 
-### 方式一：通过工作流从源码构建
-
-1. 将 **Kernel Source** 设为 `custom_build`
-2. 填写 **Kernel Repo URL**、**Kernel Branch** 和 **Kernel Config**
-3. 运行工作流 — 它将编译内核并包含在产物中
-
-### 方式二：使用自己的预构建内核 RPM
-
-1. 运行 `custom_build` 工作流编译内核
-2. 从 Actions 运行结果中下载 `kernel-sheng.zip` artifact
-3. 创建一个 release，tag 名称自定（如 `my-kernel-v1`）
-4. 上传 `kernel-sheng.zip` 到该 release（文件**必须**命名为 `kernel-sheng.zip`）
-5. 将 **Kernel Source** 设为 `prebuilt`，**Kernel Prebuilt Source** 设为 `own`
-6. 在 **Kernel Branch** 中填入你的 tag 名称
-7. 运行工作流 — 它将从 release 下载内核 RPM
+1. fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
+2. 修改 `kernel-sm8550/kernel-sm8550.spec`（版本、config、补丁）并在那边构建
+3. 发布包含 `kernel-sm8550-*.rpm` 的 Release
+4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` / `SHENG_PACKAGES_TAG` 指向你的 fork
 
 ---
 
@@ -213,7 +194,7 @@ fastboot reboot
 - **[ianchb](https://github.com/ianchb)** – 维护 [debian-sheng](https://github.com/ianchb/debian-sheng) 项目、用户态驱动以及各种设备特定软件包，本项目基于此衍生
 - **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file）
 - **[slhssb](https://github.com/slhssb)** – 键盘背光驱动（xiaomi-sheng-keyboard-backlight）
-- **[GhfunNiHe](https://github.com/GhfunNiHe)** – 自动分区扩容（growfs）实现，取自 [debian-sheng](https://github.com/ianchb/debian-sheng)
+- **[GhfunNiHe](https://github.com/GhfunNiHe)** – 自动分区扩容（growfs）实现，以及 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，本 rootfs 的内核、固件和设备包现在都来自这里
 - **[code002-2](https://github.com/code002-2)** – WiFi 固件警告参考
 - **[DotRedstone](https://github.com/DotRedstone)** – 提供 [nixos-sheng](https://github.com/DotRedstone/nixos-sheng) 项目，其 `fake-tablet-mode` 的合盖/开盖息屏处理、`sheng-power-key-display-toggle` 服务及 `docs/hall-sensor-rotation.md` 调试记录，是 [`sheng-gnome-fix`](https://github.com/mumuxiao722/sheng-gnome-fix) 软件包中合盖/电源键处理的基础
 - **[CFM880](https://github.com/CFM880)** – 提供 [nabu-accelerometer](https://github.com/CFM880/nabu-accelerometer)，其 `userspace/nabu-tablet-mode.c`（GPL-2.0-only）是 `sheng-gnome-fix` 新 tablet-mode 核心的移植来源
