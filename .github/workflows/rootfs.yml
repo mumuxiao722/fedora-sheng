@@ -506,16 +506,15 @@ jobs:
       - name: "Exclude official iio-sensor-proxy"
         run: |
           # pocketblue's SSC-enabled iio-sensor-proxy has the same name as
-          # Fedora's package.  Exclude Fedora's copy per repository so a
-          # later upgrade never replaces it; a per-repo excludepkgs also
-          # leaves local RPM installs alone (a global exclude= would filter
-          # them too).
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf5-plugins
-          for repo in fedora updates rawhide updates-testing; do
-            sudo chroot "$ROOTFS_MOUNT" dnf config-manager setopt \
-              "${repo}.excludepkgs=iio-sensor-proxy" >/dev/null 2>&1 || true
-          done
-          echo "✓ Fedora's iio-sensor-proxy excluded per repo"
+          # Fedora's package, so an upgrade must never replace it.  Written
+          # after the custom RPM install so the global exclude cannot filter
+          # those local packages.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
+          sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null <<'EOF'
+          [main]
+          exclude=iio-sensor-proxy
+          EOF
+          echo "✓ Fedora's iio-sensor-proxy excluded"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
@@ -551,8 +550,20 @@ jobs:
         run: |
           echo "::warning::GNOME Mobile requires mutter & gnome-settings-daemon from @mobility/gnome-mobile COPR."
           echo "::warning::Check build status: https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/"
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf5-plugins
-          sudo chroot "$ROOTFS_MOUNT" dnf copr enable -y @mobility/gnome-mobile
+          # Ship the COPR repo file directly: no dnf5-plugins needed, and the
+          # repo is enabled as soon as it lands in the chroot.
+          sudo tee "$ROOTFS_MOUNT/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:group_mobility:gnome-mobile.repo" > /dev/null <<'EOF'
+          [copr:copr.fedorainfracloud.org:group_mobility:gnome-mobile]
+          name=Copr repo for gnome-mobile owned by @mobility
+          baseurl=https://download.copr.fedorainfracloud.org/results/@mobility/gnome-mobile/fedora-$releasever-$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=https://download.copr.fedorainfracloud.org/results/@mobility/gnome-mobile/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          EOF
           sudo chroot "$ROOTFS_MOUNT" dnf install -y mutter gnome-settings-daemon gnome-shell || {
             echo "::error::GNOME Mobile packages failed to install."
             echo "::error::Packages may not be built for Fedora ${{ inputs.fedora_version }}."
