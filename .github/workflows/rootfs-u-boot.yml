@@ -13,7 +13,7 @@ env:
   # U-Boot built from mumuxiao722/u-boot with the ESP change reverted; the
   # env boots /boot/extlinux/extlinux.conf from PARTLABEL=userdata.
   UBOOT_REPO: mumuxiao722/u-boot
-  UBOOT_TAG: build-20261211-e5e2015
+  UBOOT_TAG: build-20261211-a010a26
 
 permissions:
   contents: read
