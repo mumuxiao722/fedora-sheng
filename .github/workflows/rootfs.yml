@@ -644,7 +644,7 @@ jobs:
         run: |
           sudo chroot "$ROOTFS_MOUNT" dnf install -y \
             pipewire-pulseaudio pipewire-alsa \
-            systemd-pam upower bluez
+            greetd systemd-pam upower bluez
           echo "✓ Denial installed"
 
       - name: "Install Plymouth"
@@ -677,6 +677,8 @@ jobs:
             sudo chroot "$ROOTFS_MOUNT" systemctl enable gdm
           elif [[ "${{ inputs.desktop }}" == "KDE Plasma" ]]; then
             sudo chroot "$ROOTFS_MOUNT" systemctl enable plasmalogin.service
+          elif [[ "${{ inputs.desktop }}" == "Denial" ]]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable greetd
           fi
           echo "✓ Display manager configured"
 
@@ -703,13 +705,6 @@ jobs:
             else
               echo "✓ Plasma Login configured (autologin disabled; session selected at login)"
             fi
-          elif [[ "${{ inputs.desktop }}" == "Denial" ]]; then
-            sudo mkdir -p "$ROOTFS_MOUNT/etc/systemd/system/getty@tty1.service.d"
-            printf '[Service]\nExecStart=\nExecStart=-/usr/sbin/agetty --noreset --noclear --autologin %s - $TERM\n' \
-              "$USERNAME" | \
-              sudo tee "$ROOTFS_MOUNT/etc/systemd/system/getty@tty1.service.d/autologin.conf" > /dev/null
-            echo "✓ Denial getty autologin configured for $USERNAME"
-          fi
 
       - name: "Set Graphical Target"
         if: ${{ inputs.desktop != 'server' }}
@@ -766,34 +761,33 @@ jobs:
         if: ${{ inputs.desktop == 'Denial' }}
         run: |
           USERNAME="${{ inputs.username }}"
-          if [[ "${{ inputs.autologin }}" == "true" ]]; then
-            SESSION_FLAGS="--start-locked"
-          else
-            SESSION_FLAGS=""
-          fi
           if [[ "${{ inputs.denial_mobile }}" == "true" ]]; then
             SHELL_PROFILE="mobile"
           else
             SHELL_PROFILE="desktop"
           fi
-          sudo tee "$ROOTFS_MOUNT/home/$USERNAME/.bash_profile" > /dev/null <<EOF
-          # .bash_profile
 
-          # Get the aliases and functions
-          if [ -f ~/.bashrc ]; then
-              . ~/.bashrc
-          fi
+          # denial-session reads its profile from /etc/denial/session.conf; the
+          # old path exported it from .bash_profile, which only worked with the
+          # getty autologin.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/denial"
+          printf 'DENIAL_SHELL_PROFILE=%s\n' "$SHELL_PROFILE" | \
+            sudo tee -a "$ROOTFS_MOUNT/etc/denial/session.conf" > /dev/null
 
-          export DENIAL_SHELL_PROFILE=$SHELL_PROFILE
+          # greetd (Fedora's package creates the "greetd" user, not "greeter"):
+          # autologin starts the native lock screen, logging out falls back to
+          # agreety and then starts Denial again.
+          sudo mkdir -p "$ROOTFS_MOUNT/etc/greetd"
+          {
+            printf '[terminal]\nvt = 1\n\n'
+            if [[ "${{ inputs.autologin }}" == "true" ]]; then
+              printf '[initial_session]\ncommand = "/usr/bin/denial-session --start-locked"\nuser = "%s"\n\n' "$USERNAME"
+            fi
+            printf '[default_session]\ncommand = "/usr/bin/agreety --cmd /usr/bin/denial-session"\nuser = "greetd"\n'
+          } | sudo tee "$ROOTFS_MOUNT/etc/greetd/config.toml" > /dev/null
 
-          # Start Denial compositor on the autologin console tty
-          if [ "\$(tty)" = "/dev/tty1" ] && [ -z "\${SSH_CONNECTION:-}" ] && [ -z "\${WAYLAND_DISPLAY:-}" ]; then
-            exec denial-session $SESSION_FLAGS
-          fi
-          EOF
-          sudo chroot "$ROOTFS_MOUNT" chown "$USERNAME:wheel" "/home/$USERNAME/.bash_profile"
           sudo chroot "$ROOTFS_MOUNT" systemctl enable bluetooth
-          echo "✓ Denial session configured on tty1 (shell: $SHELL_PROFILE, autologin lock: ${{ inputs.autologin }}, power key: Denial settings)"
+          echo "✓ Denial session configured (greetd, shell: $SHELL_PROFILE, autologin: ${{ inputs.autologin }})"
 
       - name: "Enable Services"
         run: |
