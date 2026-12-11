@@ -505,19 +505,17 @@ jobs:
 
       - name: "Exclude official iio-sensor-proxy"
         run: |
-          # The exclude above only covers the podman transaction. Every later
-          # dnf run happens inside the chroot, so pin it in dnf.conf as well.
-          # The image ships pocketblue's SSC-enabled iio-sensor-proxy; Fedora's
-          # build has no SSC support, so an upgrade must never replace it.
-          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
-          if [ -f "$ROOTFS_MOUNT/etc/dnf/dnf.conf" ]; then
-            sudo sed -i '/^exclude=/d' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
-            sudo sed -i '/^\[main\]/a exclude=iio-sensor-proxy' "$ROOTFS_MOUNT/etc/dnf/dnf.conf"
-          else
-            printf '[main]\nexclude=iio-sensor-proxy\n' | \
-              sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null
-          fi
-          echo "✓ Fedora's iio-sensor-proxy excluded in the chroot"
+          # pocketblue's SSC-enabled iio-sensor-proxy has the same name as
+          # Fedora's package.  Exclude Fedora's copy per repository so a
+          # later upgrade never replaces it; a per-repo excludepkgs also
+          # leaves local RPM installs alone (a global exclude= would filter
+          # them too).
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf5-plugins
+          for repo in fedora updates rawhide updates-testing; do
+            sudo chroot "$ROOTFS_MOUNT" dnf config-manager setopt \
+              "${repo}.excludepkgs=iio-sensor-proxy" >/dev/null 2>&1 || true
+          done
+          echo "✓ Fedora's iio-sensor-proxy excluded per repo"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
