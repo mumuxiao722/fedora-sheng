@@ -82,7 +82,7 @@
 | 参数 | U-Boot 工作流 | 区别 |
 |------|----------------|------|
 | **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。普通工作流仍是 `true` / `false`，因为 `boot.img` 没有菜单。 |
-| **Boot mode** | `single (userdata)` / `dual (linux)` | U-Boot 镜像要对应：单系统用 `uboot-userdata.img`，双系统用 `uboot-linux.img`。 |
+| **Boot mode** | `single (userdata)` | U-Boot 镜像是按 `userdata` 构建的；双系统（`linux`）需要另编一份。 |
 | **产物** | `rootfs.img` + `uboot-*.img` | 没有 `boot.img`；U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
 | **内核更新** | `dnf upgrade` | 直接更新 `/boot/sheng/vmlinuz` 和 `sheng.dtb`，`extlinux.conf` 不变。 |
 | **菜单** | `/boot/sheng-bootmenu.env` | 菜单项由 rootfs 提供，覆盖 U-Boot 内置的 "Boot NixOS"。 |
