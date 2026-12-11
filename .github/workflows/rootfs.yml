@@ -249,17 +249,6 @@ jobs:
           compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
             || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
 
-          # The SSC-enabled iio-sensor-proxy comes from pocketblue/common.
-          case "$PKG_DIST" in
-            fc44)    IIO_CHROOT=fedora-44-aarch64 ;;
-            fc45)    IIO_CHROOT=fedora-45-aarch64 ;;
-            fc46)    IIO_CHROOT=fedora-rawhide-aarch64 ;;
-          esac
-          curl --fail --location --silent --show-error \
-            --output rpms/iio-sensor-proxy-3.9-1.aarch64.rpm \
-            "https://download.copr.fedorainfracloud.org/results/pocketblue/common/${IIO_CHROOT}/Packages/i/iio-sensor-proxy-3.9-1.aarch64.rpm"
-          test -s rpms/iio-sensor-proxy-3.9-1.aarch64.rpm \
-            || { echo "::error::no iio-sensor-proxy RPM for $PKG_DIST"; exit 1; }
 
           ls -l rpms/*.rpm
           echo "✓ sheng-fedora-packages RPMs downloaded ($PKG_RELEASE)"
@@ -469,6 +458,25 @@ jobs:
           sudo cp /etc/resolv.conf "$ROOTFS_MOUNT/etc/resolv.conf"
           echo "✓ Virtual file systems mounted"
 
+      - name: "Write pocketblue COPR repo"
+        run: |
+          # Repo file generated once with `dnf copr enable pocketblue/common`
+          # in a Fedora container.  Writing it directly means no dnf plugins
+          # are needed; if plugins are present, the repo is simply active.
+          sudo tee "$ROOTFS_MOUNT/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:pocketblue:common.repo" > /dev/null <<'EOF'
+          [copr:copr.fedorainfracloud.org:pocketblue:common]
+          name=Copr repo for common owned by pocketblue
+          baseurl=https://download.copr.fedorainfracloud.org/results/pocketblue/common/fedora-$releasever-$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=https://download.copr.fedorainfracloud.org/results/pocketblue/common/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          EOF
+          echo "✓ pocketblue COPR repo written"
+
       - name: "Install Custom RPMs"
         run: |
           # Every device RPM (sheng-fedora-packages), pocketblue's
@@ -503,18 +511,28 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
 
-      - name: "Exclude official iio-sensor-proxy"
+      - name: "Exclude Fedora's iio-sensor-proxy"
         run: |
-          # pocketblue's SSC-enabled iio-sensor-proxy has the same name as
-          # Fedora's package, so an upgrade must never replace it.  Written
-          # after the custom RPM install so the global exclude cannot filter
-          # those local packages.
-          sudo mkdir -p "$ROOTFS_MOUNT/etc/dnf"
-          sudo tee "$ROOTFS_MOUNT/etc/dnf/dnf.conf" > /dev/null <<'EOF'
-          [main]
-          exclude=iio-sensor-proxy
-          EOF
-          echo "✓ Fedora's iio-sensor-proxy excluded"
+          # Add excludepkgs to the Fedora repo definitions only, so the
+          # pocketblue repo can still provide iio-sensor-proxy and local RPM
+          # installs are unaffected.  Works without dnf plugins; on Fedora 41+
+          # the repo files live in /usr/share/dnf5/repos.d.
+          for dir in /etc/yum.repos.d /usr/share/dnf5/repos.d; do
+            for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
+                     "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
+              [ -f "$f" ] || continue
+              sudo sed -i '/^\[/a excludepkgs=iio-sensor-proxy' "$f"
+            done
+          done
+          echo "✓ Fedora's iio-sensor-proxy excluded in the repo files"
+
+      - name: "Install iio-sensor-proxy"
+        run: |
+          # Fedora's same-name package is excluded above, so this resolves to
+          # pocketblue's SSC-enabled build.
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y iio-sensor-proxy
+          rpm -q --root "$ROOTFS_MOUNT" iio-sensor-proxy
+          echo "✓ iio-sensor-proxy installed from pocketblue"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
