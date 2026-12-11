@@ -97,24 +97,36 @@ This repo no longer builds a kernel itself. To use your own kernel:
 
 ## Packages
 
+### Device packages (GhfunNiHe/sheng-fedora-packages)
+
+Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
+`fedora-rawhide-rpm`):
+
 | Package | Description |
 |---------|-------------|
-| [firmware-xiaomi-sheng](https://github.com/ianchb/sheng-firmware) | Device firmware blobs (WiFi, Bluetooth, DSP, etc.) |
+| [kernel-sm8550](https://github.com/ianchb/sm8550-mainline) | Mainline kernel, DTB and the prebuilt single/dual boot images |
+| [xiaomi-sheng-firmware](https://github.com/ianchb/sheng-firmware) | Device firmware blobs (WiFi, Bluetooth, DSP, ...) |
+| [alsa-xiaomi-sheng](https://github.com/map220v/alsa-ucm-conf) | ALSA UCM2 audio configuration |
+| [sheng-sensors](#) | Sensor configuration, udev rules and the SensorPD service |
+| [sheng-fedora-configs](#) | Device configuration (WLAN, suspend, audio bring-up, ...) |
 | [sheng-devauth](https://github.com/ianchb/sheng_devauth) | Device authorization daemon |
 | [xiaomi-mipps-auth](https://github.com/ianchb/xiaomi-mipps-auth) | MIPPS authentication for fast charging |
-| [xiaomi-charger-mode](https://github.com/ianchb/xiaomi-charger-mode) | Charging screen when charger connected while device is off |
+| [xiaomi-charger-mode](https://github.com/ianchb/xiaomi-charger-mode) | Charging screen when the charger is connected while the device is off |
 | [xiaomi-sheng-thp](https://github.com/ianchb/xiaomi-sheng-thp) | Touch data processing for finger and stylus |
 | [xiaomi-pen-status](https://github.com/ianchb/xiaomi-pen-status) | Stylus connection/battery status display |
 | [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 fingerprint sensor support (libfprint + fprintd) |
 | [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | Keyboard microphone indicator and angle-based input control |
-| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | Keyboard backlight brightness control |
-| [fastrpc](https://github.com/qualcomm/fastrpc) | Qualcomm FastRPC for DSP communication |
-| [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core userspace library |
-| [iio-sensor-proxy](https://github.com/hadess/iio-sensor-proxy) | IIO sensor proxy daemon |
-| [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | GNOME auto-rotation, power-key display toggle, suspend disabled system-wide |
-| [Denial](https://github.com/denialwm/denial) | Flutter-native Wayland compositor (AArch64 RPMs from [upstream releases](https://github.com/denialwm/denial/releases)) |
-| [sheng-sensors](#) | Device-specific sensor configuration and udev rules |
-| [alsa-xiaomi-sheng](#) | ALSA UCM2 audio configuration |
+| [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core userspace library (patched to wait for the QMI service) |
+| [qualcomm-iris-vaapi](https://github.com/qualcomm) | Iris VA-API driver |
+
+### Other sources
+
+| Package | Source | Description |
+|---------|--------|-------------|
+| iio-sensor-proxy | [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) | SSC-enabled proxy; Fedora's same-name package is excluded |
+| fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC library and DSP daemons |
+| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | built in this repo | Keyboard backlight brightness control |
+| [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | this project's release | GNOME auto-rotation, power-key display toggle, suspend disabled system-wide |
 
 ---
 

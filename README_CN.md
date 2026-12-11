@@ -97,24 +97,36 @@
 
 ## 软件包
 
+### 设备包（GhfunNiHe/sheng-fedora-packages）
+
+按 Fedora 版本从对应的 Release 获取（`fedora-44-rpm`、`fedora-45-rpm`、
+`fedora-rawhide-rpm`）：
+
 | 软件包 | 说明 |
 |--------|------|
-| [firmware-xiaomi-sheng](https://github.com/ianchb/sheng-firmware) | 设备固件（WiFi、蓝牙、DSP等） |
+| [kernel-sm8550](https://github.com/ianchb/sm8550-mainline) | 主线内核、DTB 以及预构建的单启动/双启动 boot 镜像 |
+| [xiaomi-sheng-firmware](https://github.com/ianchb/sheng-firmware) | 设备固件（WiFi、蓝牙、DSP 等） |
+| [alsa-xiaomi-sheng](https://github.com/map220v/alsa-ucm-conf) | ALSA UCM2 音频配置 |
+| [sheng-sensors](#) | 传感器配置、udev 规则和 SensorPD 服务 |
+| [sheng-fedora-configs](#) | 设备配置（WLAN、挂起、音频初始化等） |
 | [sheng-devauth](https://github.com/ianchb/sheng_devauth) | 设备认证守护进程 |
 | [xiaomi-mipps-auth](https://github.com/ianchb/xiaomi-mipps-auth) | MIPPS 快充认证 |
 | [xiaomi-charger-mode](https://github.com/ianchb/xiaomi-charger-mode) | 关机充电显示 |
 | [xiaomi-sheng-thp](https://github.com/ianchb/xiaomi-sheng-thp) | 触摸数据处理（手指和手写笔） |
 | [xiaomi-pen-status](https://github.com/ianchb/xiaomi-pen-status) | 手写笔连接/电池状态显示 |
-| [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 指纹传感器支持 |
+| [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 指纹传感器支持（libfprint + fprintd） |
 | [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | 键盘麦克风指示灯和角度控制 |
-| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | 键盘背光亮度控制 |
-| [fastrpc](https://github.com/qualcomm/fastrpc) | Qualcomm FastRPC（DSP 通信） |
-| [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core 用户空间库 |
-| [iio-sensor-proxy](https://github.com/hadess/iio-sensor-proxy) | IIO 传感器代理守护进程 |
-| [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | GNOME 自动旋转、电源键息屏锁屏、系统级禁用挂起 |
-| [Denial](https://github.com/denialwm/denial) | Flutter-native Wayland 合成器（AArch64 RPM 取自[上游 release](https://github.com/denialwm/denial/releases)） |
-| [sheng-sensors](#) | 设备特定传感器配置和 udev 规则 |
-| [alsa-xiaomi-sheng](#) | ALSA UCM2 音频配置 |
+| [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core 用户空间库（带等待 QMI 服务的补丁） |
+| [qualcomm-iris-vaapi](https://github.com/qualcomm) | Iris VA-API 驱动 |
+
+### 其他来源
+
+| 软件包 | 来源 | 说明 |
+|--------|------|------|
+| iio-sensor-proxy | [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) | 启用 SSC 的代理；Fedora 官方同名包已被排除 |
+| fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC 库和 DSP 守护进程 |
+| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | 本仓库构建 | 键盘背光亮度控制 |
+| [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | 本项目的 Release | GNOME 自动旋转、电源键息屏锁屏、系统级禁用挂起 |
 
 ---
 
