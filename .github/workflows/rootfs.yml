@@ -802,17 +802,22 @@ jobs:
           # greetd runs Denial directly, so the shell profile is part of the
           # session command instead of /etc/denial/session.conf.
           # Fedora's greetd package creates the "greetd" user, not "greeter".
+          #
+          # DENIAL_NO_VULKAN=1: Denial 0.7.0 with Stagecraft/Impeller aborts
+          # with SIGSEGV in the Flutter raster thread on sm8550's Turnip
+          # (Adreno 740).  Denial documents this switch for GPUs whose Vulkan
+          # cannot be used; the GLES path boots and renders normally.
           sudo mkdir -p "$ROOTFS_MOUNT/etc/greetd"
           sudo tee "$ROOTFS_MOUNT/etc/greetd/config.toml" > /dev/null <<EOF
           [terminal]
           vt = 1
 
           [initial_session]
-          command = "/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} /usr/bin/denial-session${INITIAL_FLAGS}"
+          command = "/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} DENIAL_NO_VULKAN=1 /usr/bin/denial-session${INITIAL_FLAGS}"
           user = "${USERNAME}"
 
           [default_session]
-          command = "/usr/bin/agreety --cmd '/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} /usr/bin/denial-session'"
+          command = "/usr/bin/agreety --cmd '/usr/bin/env DENIAL_SHELL_PROFILE=${SHELL_PROFILE} DENIAL_NO_VULKAN=1 /usr/bin/denial-session'"
           user = "greetd"
           EOF
 
