@@ -128,6 +128,7 @@
 | fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC 库和 DSP 守护进程 |
 | [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | 本仓库构建 | 键盘背光亮度控制 |
 | [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | 本项目的 Release | GNOME 自动旋转、电源键息屏锁屏、系统级禁用挂起 |
+| [denial-iio-bridge](https://github.com/mumuxiao722/denial-iio-bridge) | 本项目的 Release | 把 `iio-sensor-proxy` 包装成 `org.steinerd`，让 Denial 自动旋转；临时方案，直到 [denialwm/denial#391](https://github.com/denialwm/denial/issues/391) 解决 |
 
 ---
 

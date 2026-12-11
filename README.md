@@ -129,6 +129,7 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 | fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC library and DSP daemons |
 | [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | built in this repo | Keyboard backlight brightness control |
 | [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | this project's release | GNOME auto-rotation, power-key display toggle, suspend disabled system-wide |
+| [denial-iio-bridge](https://github.com/mumuxiao722/denial-iio-bridge) | this project's release | `org.steinerd` shim over `iio-sensor-proxy`, so Denial auto-rotates; temporary until [denialwm/denial#391](https://github.com/denialwm/denial/issues/391) |
 
 ---
 

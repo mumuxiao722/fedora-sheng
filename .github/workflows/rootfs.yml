@@ -468,6 +468,7 @@ jobs:
               wpa_supplicant dbus \
               ca-certificates \
               iw \
+              dnsmasq \
               lm_sensors \
               wireless-regdb \
               glib2 \
@@ -561,6 +562,24 @@ jobs:
             rpm -q --requires iio-sensor-proxy | grep -q "^libssc\.so"
           '
           echo "✓ iio-sensor-proxy installed from pocketblue"
+
+      - name: "Install Denial iio-sensor bridge"
+        if: ${{ inputs.desktop == 'Denial' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          # Temporary: Denial reads orientation from Phonewave's steinerd, not
+          # iio-sensor-proxy.  This shim exposes the same D-Bus interface and
+          # goes away once denialwm/denial#391 lands.
+          gh release download \
+            --repo mumuxiao722/denial-iio-bridge \
+            --pattern 'denial-iio-bridge-*.noarch.rpm' \
+            --dir bridge-rpm \
+            --clobber
+          sudo cp bridge-rpm/*.rpm "$ROOTFS_MOUNT/tmp/"
+          sudo chroot "$ROOTFS_MOUNT" bash -c 'dnf install -y /tmp/denial-iio-bridge-*.rpm'
+          sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
+          echo "✓ Denial iio-sensor bridge installed"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
@@ -839,6 +858,9 @@ jobs:
           # %post already enables it; make that explicit here so a future
           # %post change cannot silently drop it.
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
+          if [ "${{ inputs.desktop }}" = "Denial" ]; then
+            sudo chroot "$ROOTFS_MOUNT" systemctl enable denial-iio-bridge
+          fi
           echo "✓ Services enabled"
 
       - name: "Configure sudo"
