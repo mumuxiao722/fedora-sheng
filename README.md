@@ -8,20 +8,6 @@
 
 ---
 
-> **Package layout**  
-> This branch takes every device package from
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages),
-> using its per-version releases (`fedora-44-rpm`, `fedora-45-rpm`,
-> `fedora-rawhide-rpm`). The SSC-enabled `iio-sensor-proxy` comes from
-> [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/).
-> The only RPM still built here is `xiaomi-sheng-keyboard-backlight`.
->
-> Non-Plymouth single/dual builds reuse the prebuilt `boot_sheng_*boot.img`
-> from the packages release; Plymouth and custom partitions are packed here
-> with `mkbootimg`.
-
----
-
 ## Overview
 
 This project uses **GitHub Actions** to automatically build a Fedora root filesystem for the Xiaomi Pad 6S Pro (sheng), providing a flashable `rootfs.img` and `boot.img`.  

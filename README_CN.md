@@ -8,19 +8,6 @@
 
 ---
 
-> **包来源**  
-> 本分支的设备包全部来自
-> [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，
-> 按 Fedora 版本使用对应的 Release（`fedora-44-rpm`、`fedora-45-rpm`、
-> `fedora-rawhide-rpm`）。带 SSC 支持的 `iio-sensor-proxy` 来自
-> [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/)。
-> 本仓库仍只构建 `xiaomi-sheng-keyboard-backlight` 一个 RPM。
->
-> 非 Plymouth 的单启动/双启动直接使用 Release 里预构建的
-> `boot_sheng_*boot.img`；Plymouth 和自定义分区才由本仓库用 `mkbootimg` 生成。
-
----
-
 ## 项目概述
 
 本项目使用 **GitHub Actions** 自动构建适用于小米平板 6S Pro (sheng) 的 Fedora 根文件系统，提供可刷入的 `rootfs.img` 和 `boot.img`。  
