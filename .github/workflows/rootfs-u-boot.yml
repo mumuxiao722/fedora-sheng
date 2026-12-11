@@ -589,6 +589,26 @@ jobs:
             echo "enabled=false" >> $GITHUB_OUTPUT
           fi
 
+      - name: "Write U-Boot extlinux"
+        run: |
+          ROOT_SPEC="PARTLABEL=${{ steps.partition.outputs.label }}"
+          EXTRAS=""
+          if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
+            EXTRAS="quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
+          fi
+          sudo mkdir -p "$ROOTFS_MOUNT/boot/extlinux"
+          sudo tee "$ROOTFS_MOUNT/boot/extlinux/extlinux.conf" > /dev/null <<EOF
+          timeout 3
+          default sheng
+
+          label sheng
+              menu label Fedora (sheng)
+              kernel ../sheng/vmlinuz
+              fdt ../sheng/sheng.dtb
+              append root=$ROOT_SPEC rootwait rw console=tty0 $EXTRAS systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256
+          EOF
+          echo "✓ U-Boot extlinux written (quiet=${{ steps.quiet.outputs.enabled }})"
+
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}
         run: |
