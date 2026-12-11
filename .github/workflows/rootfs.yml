@@ -268,7 +268,7 @@ jobs:
             --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
             --pattern 'xiaomi-sheng-thp-*.rpm' \
             --pattern 'kernel-sm8550-*.rpm' \
-            --pattern 'qualcomm-iris-vaapi-*.rpm'
+            --pattern 'libva-v4l2-iris-*.rpm'
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
@@ -281,7 +281,8 @@ jobs:
             'rpms/xiaomi-sheng-fingerprint-*.rpm' \
             'rpms/xiaomi-sheng-firmware-*.rpm' \
             'rpms/xiaomi-sheng-keyboard-helper-*.rpm' \
-            'rpms/xiaomi-sheng-thp-*.rpm'; do
+            'rpms/xiaomi-sheng-thp-*.rpm' \
+            'rpms/libva-v4l2-iris-*.rpm'; do
             compgen -G "$required" >/dev/null \
               || { echo "::error::no match for $required"; exit 1; }
           done
@@ -523,7 +524,7 @@ jobs:
               xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
               xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
               xiaomi-sheng-fingerprint xiaomi-sheng-keyboard-backlight \
-              fastrpc fastrpc-services
+              fastrpc fastrpc-services libva-v4l2-iris
             if rpm -q iio-sensor-proxy-ssc >/dev/null 2>&1; then
               echo "::error::iio-sensor-proxy-ssc should not be installed"
               exit 1

@@ -119,7 +119,7 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 | [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 fingerprint sensor support (libfprint + fprintd) |
 | [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | Keyboard microphone indicator and angle-based input control |
 | [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core userspace library (patched to wait for the QMI service) |
-| [qualcomm-iris-vaapi](https://github.com/qualcomm) | Iris VA-API driver |
+| [libva-v4l2-iris](https://github.com/FFT-infra/qualcomm-iris-vaapi) | Iris VA-API driver |
 
 ### Other sources
 
