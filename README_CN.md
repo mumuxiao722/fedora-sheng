@@ -175,6 +175,10 @@ fastboot reboot
 
 ## 已知问题
 
+### Denial
+
+1. **登录界面没有软键盘** – greetd 的 `agreety` 是纯文本 greeter。开启自动登录时设备直接进入 Denial 自己的锁屏；但注销后会回到 `agreety`，需要物理键盘才能输入密码。
+
 ### GNOME Mobile
 
 1. **各 Fedora 版本的包状态不同** – 详见 [Advanced Configuration](#advanced-configuration) 下方的**严重警告**，构建前请查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/)。截至 2026 年 12 月，Fedora 45 与 rawhide 完全支持，Fedora 44 没有 COPR chroot。

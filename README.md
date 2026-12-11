@@ -175,6 +175,10 @@ After rebooting, the device should start from slot B and boot into Fedora.
 
 ## Known Issues
 
+### Denial
+
+1. **No on-screen keyboard at the login prompt** – greetd's `agreety` greeter is text-only. With autologin enabled the device boots straight into Denial's own lock screen, but logging out drops to `agreety`, which needs a physical keyboard to type the password.
+
 ### GNOME Mobile
 
 1. **Package status differs per Fedora release** – see the **CRITICAL WARNING** under [Advanced Configuration](#advanced-configuration) and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. As of December 2026, Fedora 45 and rawhide are fully supported; Fedora 44 has no COPR chroot.
