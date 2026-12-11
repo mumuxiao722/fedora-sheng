@@ -109,12 +109,16 @@ on:
         default: ''
 
       quiet_boot:
-        description: 'Enable Plymouth splash and quiet boot'
-        type: boolean
-        default: true
+        description: 'Boot verbosity: on = quiet + Plymouth, off = verbose, all = both entries in the U-Boot menu'
+        type: choice
+        options:
+          - on
+          - off
+          - all
+        default: 'all'
 
       plymouth_theme:
-        description: 'Plymouth theme (requires quiet_boot=true). Default = spinner for GNOME and Denial, breeze for KDE'
+        description: 'Plymouth theme (requires quiet_boot=on or all). Default = spinner for GNOME and Denial, breeze for KDE'
         type: choice
         options:
           - 'default'
@@ -583,11 +587,11 @@ jobs:
       - name: "Compute Effective quiet_boot"
         id: quiet
         run: |
-          if [[ "${{ inputs.quiet_boot }}" == "true" && "${{ inputs.desktop }}" != "server" ]]; then
-            echo "enabled=true" >> $GITHUB_OUTPUT
-          else
-            echo "enabled=false" >> $GITHUB_OUTPUT
+          ENABLED=false
+          if [[ "${{ inputs.quiet_boot }}" != "off" && "${{ inputs.desktop }}" != "server" ]]; then
+            ENABLED=true
           fi
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
 
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}

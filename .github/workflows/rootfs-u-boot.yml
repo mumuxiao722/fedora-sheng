@@ -110,12 +110,16 @@ on:
         default: ''
 
       quiet_boot:
-        description: 'Enable Plymouth splash and quiet boot'
-        type: boolean
-        default: true
+        description: 'Boot verbosity: on = quiet + Plymouth, off = verbose, all = both entries in the U-Boot menu'
+        type: choice
+        options:
+          - on
+          - off
+          - all
+        default: 'all'
 
       plymouth_theme:
-        description: 'Plymouth theme (requires quiet_boot=true). Default = spinner for GNOME and Denial, breeze for KDE'
+        description: 'Plymouth theme (requires quiet_boot=on or all). Default = spinner for GNOME and Denial, breeze for KDE'
         type: choice
         options:
           - 'default'
@@ -583,31 +587,40 @@ jobs:
       - name: "Compute Effective quiet_boot"
         id: quiet
         run: |
-          if [[ "${{ inputs.quiet_boot }}" == "true" && "${{ inputs.desktop }}" != "server" ]]; then
-            echo "enabled=true" >> $GITHUB_OUTPUT
-          else
-            echo "enabled=false" >> $GITHUB_OUTPUT
+          ENABLED=false
+          if [[ "${{ inputs.quiet_boot }}" != "off" && "${{ inputs.desktop }}" != "server" ]]; then
+            ENABLED=true
           fi
+          echo "enabled=$ENABLED" >> "$GITHUB_OUTPUT"
 
       - name: "Write U-Boot extlinux"
         run: |
           ROOT_SPEC="PARTLABEL=${{ steps.partition.outputs.label }}"
-          EXTRAS=""
+          QUIET_EXTRAS=""
           if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
-            EXTRAS="quiet splash plymouth.ignore-serial-consoles fbcon=map:1"
+            QUIET_EXTRAS="quiet splash plymouth.ignore-serial-consoles fbcon=map=1"
           fi
+          TAIL="systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256"
           sudo mkdir -p "$ROOTFS_MOUNT/boot/extlinux"
-          sudo tee "$ROOTFS_MOUNT/boot/extlinux/extlinux.conf" > /dev/null <<EOF
-          timeout 3
-          default sheng
-
-          label sheng
-              menu label Fedora (sheng)
-              kernel ../sheng/vmlinuz
-              fdt ../sheng/sheng.dtb
-              append root=$ROOT_SPEC rootwait rw console=tty0 $EXTRAS systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256
-          EOF
-          echo "✓ U-Boot extlinux written (quiet=${{ steps.quiet.outputs.enabled }})"
+          {
+            echo "timeout 3"
+            echo "default sheng"
+            echo
+            echo "label sheng"
+            echo "    menu label Fedora (sheng)"
+            echo "    kernel ../sheng/vmlinuz"
+            echo "    fdt ../sheng/sheng.dtb"
+            echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $QUIET_EXTRAS $TAIL"
+            if [[ "${{ inputs.quiet_boot }}" == "all" && "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
+              echo
+              echo "label sheng-verbose"
+              echo "    menu label Fedora (sheng, verbose)"
+              echo "    kernel ../sheng/vmlinuz"
+              echo "    fdt ../sheng/sheng.dtb"
+              echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $TAIL"
+            fi
+          } | sudo tee "$ROOTFS_MOUNT/boot/extlinux/extlinux.conf" > /dev/null
+          echo "✓ U-Boot extlinux written (quiet=${{ inputs.quiet_boot }}, enabled=${{ steps.quiet.outputs.enabled }})"
 
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}

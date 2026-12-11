@@ -54,7 +54,7 @@
 | **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。已配合 plasma-login-manager 测试可用。 | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
-| **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
+| **Quiet Boot** | 静默启动与 Plymouth：`on` 静默+splash，`off` 详细输出，`all` 在 U-Boot 菜单同时提供两个入口（boot.img 仍为静默） | `on` / `off` / `all` | `all` |
 | **SELinux** | 镜像的 SELinux 模式。`disabled` 关闭，`permissive` 首次启动 relabel，`enforcing` 在标签完成后强制拦截。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
