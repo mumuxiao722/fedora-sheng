@@ -54,8 +54,8 @@
 | **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。已配合 plasma-login-manager 测试可用。 | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
-| **Quiet Boot** | 静默启动与 Plymouth：`on` 静默+splash，`off` 详细输出，`all` 在 U-Boot 菜单同时提供两个入口（boot.img 仍为静默） | `on` / `off` / `all` | `all` |
-| **SELinux** | 镜像的 SELinux 模式。`disabled` 关闭，`permissive` 首次启动 relabel，`enforcing` 在标签完成后强制拦截。 | `disabled` / `permissive` / `enforcing` | `permissive` |
+| **Quiet Boot** | 启用 Plymouth 启动画面和安静启动信息 | `true` / `false` | `true` |
+| **SELinux** | SELinux 模式。`permissive` 删除配置文件（libselinux 无配置时即 permissive）；`enforcing` 保留 Fedora 自带配置；`disabled` 完全关闭。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |
@@ -65,6 +65,8 @@
 | **Custom partition** | 分区名称（boot_mode=custom 时必填） | 任意分区名称 | *（空）* |
 | **Extra packages** | 额外安装的软件包（空格分隔） | 字符串 | *（空）* |
 
+> **SELinux 提示**：选择 `permissive` 或 `enforcing` 时，首次启动会 relabel 文件系统并自动重启一次，这是 SELinux 的正常行为，等它完成即可。
+
 > **🚫 严重警告**
 > 
 > - **Fedora 44**：COPR 已不再构建 `fedora-44`（只有 45 和 rawhide 的 chroot）。GNOME Mobile 无法组装，构建会**直接失败**，不会回退到 Fedora 官方 GNOME；等 COPR 发布 fedora-44 的 chroot 后即可恢复。
@@ -72,6 +74,18 @@
 > - **如果不确定**，请先查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) 确认包是否可用。
 > 
 > **截至 2026 年 12 月，Fedora 45 与 rawhide 完全支持 GNOME Mobile。**
+
+### U-Boot 工作流
+
+`rootfs-u-boot.yml` 生成同一套 rootfs，但启动链换成 U-Boot：U-Boot 放在 `boot_b`（单系统两个槽都刷），从 `/boot/extlinux/extlinux.conf` 启动 Linux，不生成 `boot.img`。与上表不同的输入：
+
+| 参数 | U-Boot 工作流 | 区别 |
+|------|----------------|------|
+| **Quiet Boot** | `on` / `off` / `all` | `all` 会写两个菜单入口：`sheng`（静默）和 `sheng-verbose`（详细）；`on`/`off` 只写一个。普通工作流仍是 `true` / `false`，因为 `boot.img` 没有菜单。 |
+| **Boot mode** | `single (userdata)` / `dual (linux)` | U-Boot 镜像要对应：单系统用 `uboot-userdata.img`，双系统用 `uboot-linux.img`。 |
+| **产物** | `rootfs.img` + `uboot-*.img` | 没有 `boot.img`；U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
+| **内核更新** | `dnf upgrade` | 直接更新 `/boot/sheng/vmlinuz` 和 `sheng.dtb`，`extlinux.conf` 不变。 |
+| **菜单** | `/boot/sheng-bootmenu.env` | 菜单项由 rootfs 提供，覆盖 U-Boot 内置的 "Boot NixOS"。 |
 
 ### 内核与固件
 

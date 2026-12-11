@@ -54,8 +54,8 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Plasma Mobile** | Use Plasma Mobile shell instead of Plasma Desktop (only when Desktop=KDE Plasma). Tested working with plasma-login-manager. | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
-| **Quiet Boot** | Quiet boot and Plymouth: `on` = quiet/splash, `off` = verbose, `all` = both entries in the U-Boot menu (the boot.img stays quiet) | `on` / `off` / `all` | `all` |
-| **SELinux** | SELinux mode for the image. `disabled` opts out, `permissive` relabels on first boot, `enforcing` blocks after labels. | `disabled` / `permissive` / `enforcing` | `permissive` |
+| **Quiet Boot** | Enable Plymouth splash screen and quiet boot messages | `true` / `false` | `true` |
+| **SELinux** | SELinux mode. `permissive` removes the config (libselinux's default without one); `enforcing` keeps Fedora's config; `disabled` opts out. | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | Plymouth theme when Quiet Boot is on (only used when Quiet Boot is enabled) | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | Whether the created user should be logged in automatically | `true` / `false` | `true` |
 | **Username** | Username for the non-root user | string | `username` |
@@ -65,6 +65,8 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Custom partition** | Partition name (required when boot_mode=custom) | any partition name | *(empty)* |
 | **Extra packages** | Extra packages to install (space-separated) | string | *(empty)* |
 
+> **SELinux note**: with `permissive` or `enforcing`, the first boot relabels the filesystem and reboots once. That is normal SELinux behaviour — let it finish.
+
 > **🚫 CRITICAL WARNING**
 > 
 > - **Fedora 44**: the COPR no longer builds for `fedora-44` (only 45 and rawhide chroots exist). GNOME Mobile cannot be assembled; the build **fails** instead of falling back to the Fedora GNOME packages, and starts working again as soon as the COPR publishes a fedora-44 chroot.
@@ -72,6 +74,18 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 > - **If unsure**, check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) to verify packages are available before building.
 > 
 > **Fedora 45 and rawhide are fully supported for GNOME Mobile as of December 2026.**
+
+### U-Boot workflow
+
+`rootfs-u-boot.yml` builds the same rootfs for the U-Boot boot chain: U-Boot sits on `boot_b` (both slots for single boot) and boots Linux from `/boot/extlinux/extlinux.conf`, so there is no `boot.img`. The inputs that differ:
+
+| Parameter | U-Boot workflow | Difference |
+|-----------|-----------------|------------|
+| **Quiet Boot** | `on` / `off` / `all` | `all` writes two menu entries, `sheng` (quiet) and `sheng-verbose`; `on`/`off` write one. The regular workflow keeps the `true` / `false` boolean because `boot.img` has no menu. |
+| **Boot mode** | `single (userdata)` / `dual (linux)` | The U-Boot image must match: `uboot-userdata.img` for single, `uboot-linux.img` for dual. |
+| **Outputs** | `rootfs.img` + `uboot-*.img` | No `boot.img`; the U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
+| **Kernel updates** | `dnf upgrade` | `/boot/sheng/vmlinuz` and `sheng.dtb` update in place; `extlinux.conf` stays untouched. |
+| **Menu** | `/boot/sheng-bootmenu.env` | Menu labels come from the rootfs and replace U-Boot's built-in "Boot NixOS". |
 
 ### Kernel and firmware
 

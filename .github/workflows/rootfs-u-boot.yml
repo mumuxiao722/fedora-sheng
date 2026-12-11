@@ -133,7 +133,7 @@ on:
         default: 'default'
 
       selinux:
-        description: 'SELinux mode (disabled opts out; permissive relabels on first boot; enforcing blocks after labels)'
+        description: 'SELinux mode (permissive is the default and needs no config; enforcing keeps Fedora''s config; disabled opts out). enforcing relabels and reboots once on first boot'
         type: choice
         options:
           - disabled
@@ -911,15 +911,24 @@ jobs:
       - name: "Configure SELinux"
         run: |
           MODE="${{ inputs.selinux }}"
+          if [ "$MODE" = "permissive" ]; then
+            # libselinux falls back to permissive when the config is absent, so
+            # removing the vendor config is the whole job; still relabel once.
+            sudo rm -f "$ROOTFS_MOUNT/etc/selinux/config"
+            sudo touch "$ROOTFS_MOUNT/.autorelabel"
+            echo "✓ SELinux permissive (config removed, relabels on first boot)"
+            exit 0
+          fi
           sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
-          printf 'SELINUX=%s\nSELINUXTYPE=targeted\n' "$MODE" | \
-            sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
           if [ "$MODE" = "disabled" ]; then
+            printf 'SELINUX=disabled\nSELINUXTYPE=targeted\n' | \
+              sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
             sudo rm -f "$ROOTFS_MOUNT/.autorelabel"
             echo "✓ SELinux disabled (opt-out)"
           else
+            # enforcing: keep the Fedora vendor config and relabel once.
             sudo touch "$ROOTFS_MOUNT/.autorelabel"
-            echo "✓ SELinux $MODE (relabels on first boot)"
+            echo "✓ SELinux enforcing (Fedora default, relabels on first boot)"
           fi
 
       - name: "Clean DNF Cache"
