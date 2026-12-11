@@ -31,6 +31,7 @@ echo "✓ Source tarball created"
 # Build RPM
 cd /workspace
 export RPM_TOPDIR=/workspace/rpmbuild
+cp /workspace/*.patch /workspace/rpmbuild/SOURCES/ 2>/dev/null || true
 
 echo "=== Building xiaomi-sheng-keyboard-backlight ==="
 rpmbuild --define "_topdir $RPM_TOPDIR" -ba xiaomi-sheng-keyboard-backlight.spec

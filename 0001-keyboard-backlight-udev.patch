@@ -1,0 +1,39 @@
+diff --git a/90-kbd-backlight.rules b/90-kbd-backlight.rules
+index c122f33..bc96f43 100644
+--- a/90-kbd-backlight.rules
++++ b/90-kbd-backlight.rules
+@@ -1,2 +1,2 @@
+ # Xiaomi Pad 6S Pro official keyboard: re-apply backlight on (re)attach
+-ACTION=="add", SUBSYSTEM=="hid", HID_ID=="0018:000015D9:000000A3", RUN+="/usr/local/sbin/kbd-backlight-udev"
++ACTION=="add", SUBSYSTEM=="hid", ENV{HID_ID}=="0018:000015D9:000000A3", RUN+="/usr/local/sbin/kbd-backlight-udev"
+diff --git a/README.md b/README.md
+index f83d94e..5574243 100644
+--- a/README.md
++++ b/README.md
+@@ -34,6 +34,7 @@ driver's own formula.
+ ```sh
+ sudo install -m 755 kbd-backlight /usr/local/sbin/kbd-backlight
+ sudo install -m 755 kbd-backlight-sync /usr/local/sbin/kbd-backlight-sync
++sudo install -m 755 kbd-backlight-udev /usr/local/sbin/kbd-backlight-udev
+ sudo install -m 644 kbd-backlight-sync.conf /etc/kbd-backlight-sync.conf
+ sudo install -m 644 kbd-backlight-sync.service /etc/systemd/user/
+ sudo install -m 644 90-kbd-backlight.rules /etc/udev/rules.d/
+diff --git a/kbd-backlight-udev b/kbd-backlight-udev
+new file mode 100755
+index 0000000..7f18c37
+--- /dev/null
++++ b/kbd-backlight-udev
+@@ -0,0 +1,13 @@
++#!/bin/sh
++# Restore the saved keyboard backlight when the keyboard (re)attaches.
++# The i2c device may lag behind the HID device by a moment, so retry briefly.
++[ -r /etc/kbd-backlight ] || exit 0
++value=$(cat /etc/kbd-backlight 2>/dev/null) || exit 0
++case "$value" in
++    ''|*[!0-9]*) exit 0 ;;
++esac
++for _ in 1 2 3 4 5; do
++    /usr/local/sbin/kbd-backlight "$value" >/dev/null 2>&1 && exit 0
++    sleep 0.2
++done
++exit 0
