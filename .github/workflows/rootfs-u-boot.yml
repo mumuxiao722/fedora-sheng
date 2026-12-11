@@ -8,6 +8,11 @@ name: Build Fedora RootFS (U-Boot)
 env:
   SHENG_PACKAGES_REPO: mumuxiao722/sheng-fedora-packages
   UBOOT_RELEASE_TAG: u-boot-test-1
+  # TEMPORARY: kernel built by PR #9 (mumuxiao722/sheng-fedora-packages#9).
+  # Drop these two and the "Download kernel from PR run" block once the PR
+  # is merged and the release carries the new kernel.
+  KERNEL_RUN_REPO: GhfunNiHe/sheng-fedora-packages
+  KERNEL_RUN_ID: '48807979491'
 
 permissions:
   contents: read
@@ -274,6 +279,19 @@ jobs:
             --dir uboot/ \
             --clobber \
             --pattern 'uboot-linux.img'
+
+          # TEMPORARY: PR #9 run, not the release's kernel.  The artifact only
+          # exists after that run finishes; until then this step fails.
+          rm -rf kernel-run
+          if ! gh run download "$KERNEL_RUN_ID" \
+              --repo "$KERNEL_RUN_REPO" \
+              --name "fedora-${{ inputs.fedora_version }}-kernel" \
+              --dir kernel-run/; then
+            echo "::error::run $KERNEL_RUN_ID has no fedora-${{ inputs.fedora_version }}-kernel artifact yet"
+            exit 1
+          fi
+          rm -f rpms/kernel-sm8550-*.rpm
+          cp kernel-run/kernel-sm8550-*.rpm rpms/
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
