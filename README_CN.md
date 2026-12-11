@@ -175,11 +175,9 @@ fastboot reboot
 
 ## 已知问题
 
-1. **开机后传感器方向可能变为 undefined，几分钟内会恢复** – 开机后几分钟内加速度计方向可能显示为 undefined，导致无法自动旋转，之后会自动恢复为 normal。
-
 ### GNOME Mobile
 
-1. **各 Fedora 版本的包状态不同** – 详见 [Advanced Configuration](#advanced-configuration) 下方的**严重警告**，构建前请查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/)。截至 2026 年 10 月，Fedora 45 与 rawhide 完全支持，Fedora 44 不支持。
+1. **各 Fedora 版本的包状态不同** – 详见 [Advanced Configuration](#advanced-configuration) 下方的**严重警告**，构建前请查看 [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/)。截至 2026 年 12 月，Fedora 45 与 rawhide 完全支持，Fedora 44 没有 COPR chroot。
 2. **随机崩溃回到 GDM** – GNOME Mobile 可能会随机崩溃并返回 GDM 登录界面。这是上游问题，在 Debian 上也可复现。
 3. **GDM 密码输入框不可见** – GDM 登录界面的密码输入框可能显示为空白，但实际可以输入。这也是上游问题，在 Debian 上同样存在。
 

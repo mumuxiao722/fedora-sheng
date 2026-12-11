@@ -175,11 +175,9 @@ After rebooting, the device should start from slot B and boot into Fedora.
 
 ## Known Issues
 
-1. **Sensor orientation may be "undefined" for a few minutes after boot** – The accelerometer orientation may show as "undefined" within the first few minutes after boot, causing auto-rotation to not work. It recovers to "normal" automatically.
-
 ### GNOME Mobile
 
-1. **Package status differs per Fedora release** – see the **CRITICAL WARNING** under [Advanced Configuration](#advanced-configuration) and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. As of October 2026, Fedora 45 and rawhide are fully supported; Fedora 44 is not.
+1. **Package status differs per Fedora release** – see the **CRITICAL WARNING** under [Advanced Configuration](#advanced-configuration) and check the [COPR Monitor](https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/) before building. As of December 2026, Fedora 45 and rawhide are fully supported; Fedora 44 has no COPR chroot.
 2. **Random crashes back to GDM** – GNOME Mobile may randomly crash and drop back to the GDM login screen. This is an upstream issue, also reproducible on Debian.
 3. **GDM password input invisible** – The password input field on GDM may appear blank, but typing still works. This is also an upstream issue present on Debian.
 
