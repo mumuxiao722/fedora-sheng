@@ -589,6 +589,18 @@ jobs:
           enabled=1
           enabled_metadata=1
           EOF
+          # Exclude the Fedora builds of the mobile set so the COPR versions
+          # are always the ones that land in the image.
+          for dir in /usr/share/dnf5/repos.d /etc/yum.repos.d; do
+            compgen -G "$ROOTFS_MOUNT$dir/fedora*.repo" >/dev/null || continue
+            for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
+                     "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
+              [ -f "$f" ] || continue
+              sudo sed -i 's/^excludepkgs=iio-sensor-proxy$/excludepkgs=iio-sensor-proxy gnome-shell mutter gnome-settings-daemon/' "$f"
+            done
+            break
+          done
+
           sudo chroot "$ROOTFS_MOUNT" dnf install -y mutter gnome-settings-daemon gnome-shell || {
             echo "::error::GNOME Mobile packages failed to install."
             echo "::error::Packages may not be built for Fedora ${{ inputs.fedora_version }}."
