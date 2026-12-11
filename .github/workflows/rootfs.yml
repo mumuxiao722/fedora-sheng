@@ -25,11 +25,6 @@ on:
           - rawhide
         default: '44'
 
-      install_dnf_plugins:
-        description: 'Install dnf-plugins-core (needed for COPR)'
-        type: boolean
-        default: false
-
       desktop:
         description: 'server = no DE. ⚠️ Denial has no default terminal or IME: add them via extra_packages'
         type: choice
@@ -41,7 +36,7 @@ on:
         default: 'GNOME'
 
       gnome_mobile:
-        description: 'GNOME Mobile (requires Install dnf-plugins-core)'
+        description: 'GNOME Mobile (installs @mobility/gnome-mobile COPR automatically)'
         type: boolean
         default: false
 
@@ -541,12 +536,6 @@ jobs:
             echo "enabled=false" >> $GITHUB_OUTPUT
           fi
 
-      - name: "Install dnf-plugins-core"
-        if: ${{ inputs.install_dnf_plugins == true }}
-        run: |
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf-plugins-core
-          echo "✓ dnf-plugins-core installed"
-
       - name: "Install GNOME"
         if: ${{ inputs.desktop == 'GNOME' && inputs.gnome_mobile == false }}
         run: |
@@ -564,6 +553,7 @@ jobs:
         run: |
           echo "::warning::GNOME Mobile requires mutter & gnome-settings-daemon from @mobility/gnome-mobile COPR."
           echo "::warning::Check build status: https://copr.fedorainfracloud.org/coprs/g/mobility/gnome-mobile/monitor/"
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y dnf5-plugins
           sudo chroot "$ROOTFS_MOUNT" dnf copr enable -y @mobility/gnome-mobile
           sudo chroot "$ROOTFS_MOUNT" dnf install -y mutter gnome-settings-daemon gnome-shell || {
             echo "::error::GNOME Mobile packages failed to install."
