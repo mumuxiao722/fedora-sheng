@@ -537,8 +537,8 @@ jobs:
           # Fedora's same-name package is excluded above, so this resolves to
           # pocketblue's SSC-enabled build.
           sudo chroot "$ROOTFS_MOUNT" dnf install -y iio-sensor-proxy
-          test "$(rpm -q --root "$ROOTFS_MOUNT" --qf '%{VERSION}-%{RELEASE}' iio-sensor-proxy)" = "3.9-1"
-          rpm -q --root "$ROOTFS_MOUNT" iio-sensor-proxy
+          test "$(sudo chroot "$ROOTFS_MOUNT" rpm -q --qf '%{VERSION}-%{RELEASE}' iio-sensor-proxy)" = "3.9-1"
+          sudo chroot "$ROOTFS_MOUNT" rpm -q iio-sensor-proxy
           echo "✓ iio-sensor-proxy installed from pocketblue"
 
       - name: "Install Extra Packages"
