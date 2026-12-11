@@ -8,6 +8,9 @@ name: Build Fedora RootFS
 env:
   SHENG_PACKAGES_REPO: GhfunNiHe/sheng-fedora-packages
 
+permissions:
+  contents: read
+
 on:
   workflow_dispatch:
     inputs:
@@ -18,7 +21,7 @@ on:
           - 44
           - 45
           - rawhide
-        default: '44'
+        default: '45'
 
       desktop:
         description: 'server = no DE. ⚠️ Denial has no default terminal or IME: add them via extra_packages'
@@ -62,7 +65,7 @@ on:
       hostname:
         description: 'Hostname'
         type: string
-        default: 'fedora-sheng'
+        default: 'xiaomi-sheng'
 
       language:
         description: 'System language'
@@ -131,6 +134,7 @@ jobs:
   build-rpms:
     name: "Build Keyboard Backlight RPM"
     runs-on: ubuntu-24.04-arm
+    timeout-minutes: 30
 
     steps:
       - name: "Checkout Repo"
@@ -166,12 +170,52 @@ jobs:
     runs-on: ubuntu-24.04-arm
     needs: build-rpms
     if: ${{ !cancelled() && needs.build-rpms.result == 'success' }}
+    timeout-minutes: 60
 
     env:
       ROOTFS_MOUNT: /mnt/rootfs
       IMAGE_SIZE: 10G
 
     steps:
+      # Everything below takes minutes, so reject impossible input before
+      # touching the network or the mount.
+      - name: "Verify Arguments"
+        env:
+          FEDORA_VERSION: ${{ inputs.fedora_version }}
+          DESKTOP: ${{ inputs.desktop }}
+          GNOME_MOBILE: ${{ inputs.gnome_mobile }}
+          BOOT_MODE: ${{ inputs.boot_mode }}
+          CUSTOM_PARTITION: ${{ inputs.custom_partition }}
+          TARGET_USER: ${{ inputs.username }}
+          TARGET_HOSTNAME: ${{ inputs.hostname }}
+        run: |
+          set -euo pipefail
+
+          # These values end up in fstab, the kernel cmdline, /etc/hostname
+          # and useradd, so constrain them before they get there.
+          if [[ ! "$CUSTOM_PARTITION" =~ ^[A-Za-z0-9_-]*$ ]]; then
+            echo "::error::custom_partition may only contain letters, digits, '_' and '-'"
+            exit 1
+          fi
+          if [[ "$BOOT_MODE" == "custom" && -z "$CUSTOM_PARTITION" ]]; then
+            echo "::error::Custom boot mode requires custom_partition to be set"
+            exit 1
+          fi
+          if [[ ! "$TARGET_HOSTNAME" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]]; then
+            echo "::error::invalid hostname: $TARGET_HOSTNAME"
+            exit 1
+          fi
+          if [[ ! "$TARGET_USER" =~ ^[a-z_][a-z0-9_-]{0,31}$ ]]; then
+            echo "::error::invalid username: $TARGET_USER"
+            exit 1
+          fi
+
+          if [[ "$DESKTOP" == "GNOME" && "$GNOME_MOBILE" == "true" && "$FEDORA_VERSION" == "44" ]]; then
+            echo "::warning::The GNOME Mobile COPR has no fedora-44 chroot right now."
+            echo "::warning::Without it the install fails (no fallback); this starts working once the COPR publishes fedora-44."
+          fi
+          echo "✓ Arguments verified"
+
       - name: "Checkout Repo"
         uses: actions/checkout@v7
 
@@ -348,18 +392,16 @@ jobs:
 
       - name: "Parse Partition Label"
         id: partition
+        env:
+          BOOT_MODE: ${{ inputs.boot_mode }}
+          CUSTOM_PARTITION: ${{ inputs.custom_partition }}
         run: |
-          case "${{ inputs.boot_mode }}" in
-            'single (userdata)')
-              echo "label=userdata" >> $GITHUB_OUTPUT
-              ;;
-            'dual (linux)')
-              echo "label=linux" >> $GITHUB_OUTPUT
-              ;;
-            'custom')
-              echo "label=${{ inputs.custom_partition }}" >> $GITHUB_OUTPUT
-              ;;
+          case "$BOOT_MODE" in
+            'single (userdata)') LABEL=userdata ;;
+            'dual (linux)')      LABEL=linux ;;
+            'custom')            LABEL="$CUSTOM_PARTITION" ;;
           esac
+          printf 'label=%s\n' "$LABEL" >> "$GITHUB_OUTPUT"
           echo "✓ Partition label set"
 
       - name: "Parse DE Name"
@@ -388,19 +430,6 @@ jobs:
               ;;
           esac
           echo "✓ DE name set"
-
-      - name: "Verify Arguments"
-        run: |
-          if [ "${{ inputs.boot_mode }}" = "custom" ] && [ -z "${{ inputs.custom_partition }}" ]; then
-            echo "::error::Custom boot mode requires custom_partition to be set"
-            exit 1
-          fi
-          if [ "${{ inputs.desktop }}" = "GNOME" ] && [ "${{ inputs.gnome_mobile }}" = "true" ] \
-             && [ "${{ inputs.fedora_version }}" = "44" ]; then
-            echo "::warning::The GNOME Mobile COPR has no fedora-44 chroot right now."
-            echo "::warning::Without it the install fails (no fallback); this starts working once the COPR publishes fedora-44."
-          fi
-          echo "✓ Arguments verified"
 
       - name: "Create RootFS Image"
         run: |
@@ -498,9 +527,12 @@ jobs:
               echo "::error::iio-sensor-proxy-ssc should not be installed"
               exit 1
             fi
-            rpm -q sheng-fedora-configs | grep -q '1-5'
-            rpm -q alsa-xiaomi-sheng | grep -q '1.0-3'
             readlink /usr/share/hexagon-dsp | grep -qx qcom
+            # Version pins turn every upstream build into a CI failure, so
+            # check the payload the image actually relies on instead.
+            test -f /usr/share/alsa/ucm2/Xiaomi/sheng/Xiaomi-Pad6SPro.conf
+            test -f /usr/lib/systemd/system/sheng-audio-init.service
+            test -f /usr/lib/systemd/system/sheng-wlan.service
           '
 
           KERNEL_PKG="kernel-sm8550"
@@ -509,44 +541,36 @@ jobs:
 
       - name: "Exclude Fedora's iio-sensor-proxy"
         run: |
-          # dnf5 on Fedora 41+ reads the distro repos from
-          # /usr/share/dnf5/repos.d; older layouts keep them in
-          # /etc/yum.repos.d.  Patch whichever one exists, once: editing both
-          # would leave a redundant copy behind.
-          PATCHED=0
-          for dir in /usr/share/dnf5/repos.d /etc/yum.repos.d; do
-            if compgen -G "$ROOTFS_MOUNT$dir/fedora*.repo" >/dev/null; then
-              for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
-                       "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
-                [ -f "$f" ] || continue
-                grep -q '^excludepkgs=iio-sensor-proxy' "$f" && continue
-                sudo sed -i '/^\[/a excludepkgs=iio-sensor-proxy' "$f"
-                PATCHED=$((PATCHED + 1))
-              done
-              break
-            fi
-          done
-          if [ "$PATCHED" -eq 0 ]; then
-            echo "::error::no Fedora repo file found to exclude iio-sensor-proxy"
-            exit 1
-          fi
-          echo "✓ Fedora's iio-sensor-proxy excluded in $PATCHED repo file(s)"
+          # Every repo section gets its own excludepkgs line; the helper is
+          # idempotent and appends instead of clobbering an existing value.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" iio-sensor-proxy
+          echo "✓ Fedora's iio-sensor-proxy excluded"
 
       - name: "Install iio-sensor-proxy"
         run: |
           # Fedora's same-name package is excluded above, so this resolves to
           # pocketblue's SSC-enabled build.
           sudo chroot "$ROOTFS_MOUNT" dnf install -y iio-sensor-proxy
-          test "$(sudo chroot "$ROOTFS_MOUNT" rpm -q --qf '%{VERSION}-%{RELEASE}' iio-sensor-proxy)" = "3.9-1"
-          sudo chroot "$ROOTFS_MOUNT" rpm -q iio-sensor-proxy
+          sudo chroot "$ROOTFS_MOUNT" bash -c '
+            set -e
+            rpm -q iio-sensor-proxy
+            test -f /usr/lib/systemd/system/iio-sensor-proxy.service
+            test -f /usr/lib/udev/rules.d/80-iio-sensor-proxy.rules
+            # The Fedora build has no SSC support; only the pocketblue one
+            # links libssc, so this catches a silent fallback to it.
+            rpm -q --requires iio-sensor-proxy | grep -q "^libssc\.so"
+          '
           echo "✓ iio-sensor-proxy installed from pocketblue"
 
       - name: "Install Extra Packages"
         if: ${{ inputs.extra_packages != '' }}
+        env:
+          EXTRA_PACKAGES: ${{ inputs.extra_packages }}
         run: |
-          EXTRA_PKGS="${{ inputs.extra_packages }}"
-          echo "  Extra packages: $EXTRA_PKGS"
-          sudo chroot "$ROOTFS_MOUNT" dnf install -y $EXTRA_PKGS
+          set -euo pipefail
+          read -r -a EXTRA_PKGS <<< "$EXTRA_PACKAGES"
+          echo "  Extra packages: ${EXTRA_PKGS[*]}"
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y "${EXTRA_PKGS[@]}"
           echo "✓ Extra packages installed"
 
       - name: "Compute Effective quiet_boot"
@@ -591,15 +615,8 @@ jobs:
           EOF
           # Exclude the Fedora builds of the mobile set so the COPR versions
           # are always the ones that land in the image.
-          for dir in /usr/share/dnf5/repos.d /etc/yum.repos.d; do
-            compgen -G "$ROOTFS_MOUNT$dir/fedora*.repo" >/dev/null || continue
-            for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
-                     "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
-              [ -f "$f" ] || continue
-              sudo sed -i 's/^excludepkgs=iio-sensor-proxy$/excludepkgs=iio-sensor-proxy gnome-shell mutter gnome-settings-daemon/' "$f"
-            done
-            break
-          done
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
+            iio-sensor-proxy gnome-shell mutter gnome-settings-daemon
 
           sudo chroot "$ROOTFS_MOUNT" dnf install -y mutter gnome-settings-daemon gnome-shell || {
             echo "::error::GNOME Mobile packages failed to install."
@@ -684,8 +701,10 @@ jobs:
 
       - name: "Configure Autologin"
         if: ${{ inputs.autologin == true && inputs.desktop != 'server' }}
+        env:
+          TARGET_USER: ${{ inputs.username }}
         run: |
-          USERNAME="${{ inputs.username }}"
+          USERNAME="$TARGET_USER"
           if [[ "${{ inputs.desktop }}" == "GNOME" ]]; then
             sudo mkdir -p "$ROOTFS_MOUNT/etc/gdm"
             printf '[daemon]\nAutomaticLoginEnable=true\nAutomaticLogin=%s\n' "$USERNAME" | \
@@ -714,13 +733,15 @@ jobs:
           echo "✓ graphical.target set as default"
 
       - name: "Set Hostname"
+        env:
+          TARGET_HOSTNAME: ${{ inputs.hostname }}
         run: |
-          echo "${{ inputs.hostname }}" | sudo tee "$ROOTFS_MOUNT/etc/hostname"
-          if ! grep -q "127.0.1.1.*${{ inputs.hostname }}" "$ROOTFS_MOUNT/etc/hosts"; then
-            echo "127.0.1.1 ${{ inputs.hostname }}" | sudo tee -a "$ROOTFS_MOUNT/etc/hosts"
+          printf '%s\n' "$TARGET_HOSTNAME" | sudo tee "$ROOTFS_MOUNT/etc/hostname" > /dev/null
+          if ! grep -q "127.0.1.1.*$TARGET_HOSTNAME" "$ROOTFS_MOUNT/etc/hosts"; then
+            printf '127.0.1.1 %s\n' "$TARGET_HOSTNAME" | sudo tee -a "$ROOTFS_MOUNT/etc/hosts" > /dev/null
           fi
-          echo "CHASSIS=tablet" | sudo tee "$ROOTFS_MOUNT/etc/machine-info"
-          echo "✓ Hostname set to ${{ inputs.hostname }}"
+          echo "CHASSIS=tablet" | sudo tee "$ROOTFS_MOUNT/etc/machine-info" > /dev/null
+          echo "✓ Hostname set to $TARGET_HOSTNAME"
 
       - name: "Configure Locale"
         run: |
@@ -736,23 +757,24 @@ jobs:
           fi
 
       - name: "Create User"
+        env:
+          TARGET_USER: ${{ inputs.username }}
         run: |
-          sudo chroot "$ROOTFS_MOUNT" useradd \
-            -m -s /bin/bash \
-            -G wheel \
-            "${{ inputs.username }}"
-          echo "✓ User ${{ inputs.username }} created"
+          sudo chroot "$ROOTFS_MOUNT" useradd -m -s /bin/bash -G wheel "$TARGET_USER"
+          echo "✓ User $TARGET_USER created"
 
       - name: "Set Passwords"
         env:
           ROOTFS_PASSWORD: ${{ secrets.ROOTFS_PASSWORD }}
+          TARGET_USER: ${{ inputs.username }}
         run: |
           if [[ -z "$ROOTFS_PASSWORD" ]]; then
+            echo "::warning::ROOTFS_PASSWORD is not set; falling back to the insecure default password."
             ROOTFS_PASSWORD="password"
           else
             echo "::add-mask::$ROOTFS_PASSWORD"
           fi
-          printf '%s:%s\n' "${{ inputs.username }}" "$ROOTFS_PASSWORD" | \
+          printf '%s:%s\n' "$TARGET_USER" "$ROOTFS_PASSWORD" | \
             sudo chroot "$ROOTFS_MOUNT" chpasswd
           printf 'root:%s\n' "$ROOTFS_PASSWORD" | \
             sudo chroot "$ROOTFS_MOUNT" chpasswd
@@ -760,8 +782,10 @@ jobs:
 
       - name: "Configure Denial Session"
         if: ${{ inputs.desktop == 'Denial' }}
+        env:
+          TARGET_USER: ${{ inputs.username }}
         run: |
-          USERNAME="${{ inputs.username }}"
+          USERNAME="$TARGET_USER"
           if [[ "${{ inputs.denial_mobile }}" == "true" ]]; then
             SHELL_PROFILE="mobile"
           else
@@ -917,6 +941,8 @@ jobs:
           else
             echo "::warning::img2simg not available, keeping the raw image"
           fi
+          sha256sum boot.img rootfs.img > SHA256SUMS
+          cat SHA256SUMS
           echo "✓ Image unmounted, UUID set"
 
       - name: "Upload Boot Image"
@@ -934,4 +960,12 @@ jobs:
           path: rootfs.img
           retention-days: 14
           compression-level: 1
+          if-no-files-found: error
+
+      - name: "Upload Checksums"
+        uses: actions/upload-artifact@v7
+        with:
+          name: sha256sums-${{ inputs.fedora_version }}-${{ steps.de.outputs.name }}-${{ steps.partition.outputs.label }}
+          path: SHA256SUMS
+          retention-days: 14
           if-no-files-found: error
