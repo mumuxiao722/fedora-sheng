@@ -509,24 +509,35 @@ jobs:
 
       - name: "Exclude Fedora's iio-sensor-proxy"
         run: |
-          # Add excludepkgs to the Fedora repo definitions only, so the
-          # pocketblue repo can still provide iio-sensor-proxy and local RPM
-          # installs are unaffected.  Works without dnf plugins; on Fedora 41+
-          # the repo files live in /usr/share/dnf5/repos.d.
-          for dir in /etc/yum.repos.d /usr/share/dnf5/repos.d; do
-            for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
-                     "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
-              [ -f "$f" ] || continue
-              sudo sed -i '/^\[/a excludepkgs=iio-sensor-proxy' "$f"
-            done
+          # dnf5 on Fedora 41+ reads the distro repos from
+          # /usr/share/dnf5/repos.d; older layouts keep them in
+          # /etc/yum.repos.d.  Patch whichever one exists, once: editing both
+          # would leave a redundant copy behind.
+          PATCHED=0
+          for dir in /usr/share/dnf5/repos.d /etc/yum.repos.d; do
+            if compgen -G "$ROOTFS_MOUNT$dir/fedora*.repo" >/dev/null; then
+              for f in "$ROOTFS_MOUNT$dir"/fedora.repo "$ROOTFS_MOUNT$dir"/fedora-updates.repo \
+                       "$ROOTFS_MOUNT$dir"/fedora-rawhide.repo "$ROOTFS_MOUNT$dir"/fedora-updates-testing.repo; do
+                [ -f "$f" ] || continue
+                grep -q '^excludepkgs=iio-sensor-proxy' "$f" && continue
+                sudo sed -i '/^\[/a excludepkgs=iio-sensor-proxy' "$f"
+                PATCHED=$((PATCHED + 1))
+              done
+              break
+            fi
           done
-          echo "✓ Fedora's iio-sensor-proxy excluded in the repo files"
+          if [ "$PATCHED" -eq 0 ]; then
+            echo "::error::no Fedora repo file found to exclude iio-sensor-proxy"
+            exit 1
+          fi
+          echo "✓ Fedora's iio-sensor-proxy excluded in $PATCHED repo file(s)"
 
       - name: "Install iio-sensor-proxy"
         run: |
           # Fedora's same-name package is excluded above, so this resolves to
           # pocketblue's SSC-enabled build.
           sudo chroot "$ROOTFS_MOUNT" dnf install -y iio-sensor-proxy
+          test "$(rpm -q --root "$ROOTFS_MOUNT" --qf '%{VERSION}-%{RELEASE}' iio-sensor-proxy)" = "3.9-1"
           rpm -q --root "$ROOTFS_MOUNT" iio-sensor-proxy
           echo "✓ iio-sensor-proxy installed from pocketblue"
 
