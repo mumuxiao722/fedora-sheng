@@ -600,6 +600,10 @@ jobs:
           if [[ "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
             QUIET_EXTRAS="quiet splash plymouth.ignore-serial-consoles fbcon=map=1"
           fi
+          LABEL0="Fedora (sheng)"
+          if [[ "${{ steps.quiet.outputs.enabled }}" != "true" ]]; then
+            LABEL0="Fedora (sheng, verbose)"
+          fi
           TAIL="systemd.gpt_auto=no cryptomgr.notests systemd.show_status=auto loglevel=3 udmabuf.size_limit_mb=256"
           sudo mkdir -p "$ROOTFS_MOUNT/boot/extlinux"
           {
@@ -607,7 +611,7 @@ jobs:
             echo "default sheng"
             echo
             echo "label sheng"
-            echo "    menu label Fedora (sheng)"
+            echo "    menu label $LABEL0"
             echo "    kernel ../sheng/vmlinuz"
             echo "    fdt ../sheng/sheng.dtb"
             echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $QUIET_EXTRAS $TAIL"
@@ -620,6 +624,20 @@ jobs:
               echo "    append root=$ROOT_SPEC rootwait rw console=tty0 $TAIL"
             fi
           } | sudo tee "$ROOTFS_MOUNT/boot/extlinux/extlinux.conf" > /dev/null
+
+          # U-Boot's built-in menu boots the default extlinux label directly,
+          # so the verbose entry would never be reachable.  bootcmd imports
+          # this file from /boot before showing the menu, and
+          # pxe_label_override selects which extlinux label to boot.
+          {
+            echo "bootmenu_0=$LABEL0=setenv pxe_label_override sheng; run bootlinux"
+            if [[ "${{ inputs.quiet_boot }}" == "all" && "${{ steps.quiet.outputs.enabled }}" == "true" ]]; then
+              echo "bootmenu_1=Fedora (sheng, verbose)=setenv pxe_label_override sheng-verbose; run bootlinux"
+              echo "bootmenu_2=Reboot to fastboot (bootloader)=run rebootfastboot"
+            else
+              echo "bootmenu_1=Reboot to fastboot (bootloader)=run rebootfastboot"
+            fi
+          } | sudo tee "$ROOTFS_MOUNT/boot/sheng-bootmenu.env" > /dev/null
           echo "✓ U-Boot extlinux written (quiet=${{ inputs.quiet_boot }}, enabled=${{ steps.quiet.outputs.enabled }})"
 
       - name: "Install GNOME"
