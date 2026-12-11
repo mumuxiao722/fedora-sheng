@@ -8,7 +8,7 @@
 
 ---
 
-> **Branch notice (`fc44-sheng-packages`)**  
+> **Package layout**  
 > This branch takes every device package from
 > [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages),
 > using its per-version releases (`fedora-44-rpm`, `fedora-45-rpm`,

@@ -8,7 +8,7 @@
 
 ---
 
-> **分支说明（`fc44-sheng-packages`）**  
+> **包来源**  
 > 本分支的设备包全部来自
 > [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，
 > 按 Fedora 版本使用对应的 Release（`fedora-44-rpm`、`fedora-45-rpm`、
