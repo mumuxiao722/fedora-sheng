@@ -839,7 +839,6 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable NetworkManager
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-resolved
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-timesyncd
-          sudo chroot "$ROOTFS_MOUNT" systemctl disable firewalld
           # The main adsprpcd already opens the adsp listener; the audiopd
           # unit opens a second one and fails with out of memory.
           sudo chroot "$ROOTFS_MOUNT" systemctl disable adsprpcd_audiopd.service || true
