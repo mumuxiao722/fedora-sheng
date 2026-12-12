@@ -156,7 +156,7 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 
 ### Partition Setup
 
-TWRP does not always ship `parted`. A statically linked build is included in this repository (32-bit ARM, sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`).
+TWRP does not always ship `parted`. The statically linked build used here is [alghiffaryfa19's `parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted) (32-bit ARM, sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`); download it and push it with the commands below.
 
 1. **Dual boot (keep the existing OS)**  
    This deletes and recreates `userdata`, so back up Android data first. The sizes below are for a 256 GB device — adjust the start offset and split point to your own layout.
@@ -229,7 +229,7 @@ This project benefits from the following outstanding work and community support:
 
 - **[map220v](https://github.com/map220v)** – for TWRP, the mainline kernel port and many device-specific adaptations that make Linux run on the Xiaomi Pad 6S Pro (sheng)
 - **[ianchb](https://github.com/ianchb)** – for maintaining [debian-sheng](https://github.com/ianchb/debian-sheng), [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) and [sheng-firmware](https://github.com/ianchb/sheng-firmware); the kernel source/config, userspace drivers and device packages this project builds on
-- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file) and the statically linked `parted` used for repartitioning
+- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file) and the statically linked [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted) used for repartitioning
 - **[slhssb](https://github.com/slhssb)** – for the keyboard backlight driver and userspace tools (xiaomi-sheng-keyboard-backlight)
 - **[GhfunNiHe](https://github.com/GhfunNiHe)** – for [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages), which provides the device packages and kernel/U-Boot packaging this project builds on, and for the growfs implementation
 - **[SushyDev](https://github.com/SushyDev)** – for the sheng U-Boot port ([SushyDev/u-boot](https://github.com/SushyDev/u-boot)) and [nixos-sheng](https://github.com/SushyDev/nixos-sheng), which the U-Boot boot chain is derived from

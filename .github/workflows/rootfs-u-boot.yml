@@ -241,6 +241,9 @@ jobs:
           # The upstream release also ships a kernel RPM; never install both.
           rm -f rpms/kernel-sm8550-*.rpm
           cp kernel/kernel-sm8550-*.rpm rpms/
+          # kernel-sm8550-devel is only for out-of-tree module builds; with
+          # v4l2loopback inside the kernel package the image does not need it.
+          rm -f rpms/kernel-sm8550-devel-*.rpm
           gh release download "$UBOOT_TAG" \
             --repo "$UBOOT_REPO" \
             --dir uboot/ \
@@ -499,12 +502,15 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
 
-      - name: "Exclude Fedora's iio-sensor-proxy"
+      - name: "Exclude Fedora's iio-sensor-proxy and libcamera"
         run: |
           # Every repo section gets its own excludepkgs line; the helper is
           # idempotent and appends instead of clobbering an existing value.
-          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" iio-sensor-proxy
-          echo "✓ Fedora's iio-sensor-proxy excluded"
+          # libcamera must come from sheng-fedora-packages, which carries the
+          # 0.8.0 build with the sheng sensor helpers.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
+            iio-sensor-proxy 'libcamera*'
+          echo "✓ Fedora's iio-sensor-proxy and libcamera excluded"
 
       - name: "Install iio-sensor-proxy"
         run: |

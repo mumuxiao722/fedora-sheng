@@ -155,7 +155,7 @@
 
 ### 分区设置
 
-TWRP 不一定自带 `parted`。仓库里附带了静态编译版本（32 位 ARM，sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`）。
+TWRP 不一定自带 `parted`。这里使用 [alghiffaryfa19 的静态编译版本](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted)（32 位 ARM，sha256 `14fcc974bb9c87d26174a9bbe15659cf07d3a63eb5f950aaf1158257244f7b43`），下载后按下面的命令推送。
 
 1. **双启动（保留现有系统）**  
    这会删除并重建 `userdata`，请先备份 Android 数据。下面以 256G 设备为例，起始偏移和分界点请按自己的分区布局调整。
@@ -228,7 +228,7 @@ fastboot reboot
 
 - **[map220v](https://github.com/map220v)** – TWRP、主线内核移植以及使 Linux 能够在小米平板 6S Pro (sheng) 上运行的众多设备特定适配
 - **[ianchb](https://github.com/ianchb)** – 维护 [debian-sheng](https://github.com/ianchb/debian-sheng)、[sm8550-mainline](https://github.com/ianchb/sm8550-mainline) 和 [sheng-firmware](https://github.com/ianchb/sheng-firmware)；本项目的内核源码/配置、用户态驱动和设备包都基于这些工作
-- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file），以及用于调整分区的静态编译 `parted`
+- **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file），以及用于调整分区的静态编译 [`parted`](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng/blob/sheng/parted)
 - **[slhssb](https://github.com/slhssb)** – 键盘背光驱动和用户态工具（xiaomi-sheng-keyboard-backlight）
 - **[GhfunNiHe](https://github.com/GhfunNiHe)** – [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)：本项目使用的设备包、内核和 U-Boot 打包都来自这里，另外还有自动分区扩容（growfs）实现
 - **[SushyDev](https://github.com/SushyDev)** – sheng 的 U-Boot 移植（[SushyDev/u-boot](https://github.com/SushyDev/u-boot)）和 [nixos-sheng](https://github.com/SushyDev/nixos-sheng)，U-Boot 启动链基于这些工作
