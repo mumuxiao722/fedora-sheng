@@ -888,8 +888,9 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-resolved
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-timesyncd
           # The main adsprpcd already opens the adsp listener; the audiopd
-          # unit opens a second one and fails with out of memory.
-          sudo chroot "$ROOTFS_MOUNT" systemctl disable adsprpcd_audiopd.service || true
+          # unit opens a second one and fails with out of memory.  It is a
+          # static unit started by udev, so disable is a no-op: mask it.
+          sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd_audiopd.service || true
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-devauth
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
