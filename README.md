@@ -233,18 +233,23 @@ After rebooting, the device should start from slot B and boot into Fedora.
 This project benefits from the following outstanding work and community support:
 
 - **[map220v](https://github.com/map220v)** – for TWRP, the mainline kernel port and many device-specific adaptations that make Linux run on the Xiaomi Pad 6S Pro (sheng)
-- **[ianchb](https://github.com/ianchb)** – for maintaining the [debian-sheng](https://github.com/ianchb/debian-sheng) project, userspace drivers and various device-specific packages, from which this project is derived
+- **[ianchb](https://github.com/ianchb)** – for maintaining [debian-sheng](https://github.com/ianchb/debian-sheng), [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) and [sheng-firmware](https://github.com/ianchb/sheng-firmware); the kernel source/config, userspace drivers and device packages this project builds on
 - **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – for the Qualcomm sensor configuration files (sheng-sensors-file) and the statically linked `parted` used for repartitioning
-- **[slhssb](https://github.com/slhssb)** – for the keyboard backlight driver (xiaomi-sheng-keyboard-backlight)
-- **[GhfunNiHe](https://github.com/GhfunNiHe)** – for the automatic partition resize (growfs) implementation, and for [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages), which now provides the kernel, firmware and device packages used by this rootfs
-- **[code002-2](https://github.com/code002-2)** – for the WiFi firmware warning reference
-- **[DotRedstone](https://github.com/DotRedstone)** – for the [nixos-sheng](https://github.com/DotRedstone/nixos-sheng) project, whose `fake-tablet-mode` lid blanking, `sheng-power-key-display-toggle` service and `docs/hall-sensor-rotation.md` debugging notes form the basis of the cover/power-key handling in the [`sheng-gnome-fix`](https://github.com/mumuxiao722/sheng-gnome-fix) package
-- **[CFM880](https://github.com/CFM880)** – for [nabu-accelerometer](https://github.com/CFM880/nabu-accelerometer), whose `userspace/nabu-tablet-mode.c` (GPL-2.0-only) is the source of the new tablet-mode core in `sheng-gnome-fix`
+- **[slhssb](https://github.com/slhssb)** – for the keyboard backlight driver and userspace tools (xiaomi-sheng-keyboard-backlight)
+- **[GhfunNiHe](https://github.com/GhfunNiHe)** – for [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages), which provides the device packages and kernel/U-Boot packaging this project builds on, and for the growfs implementation
+- **[SushyDev](https://github.com/SushyDev)** – for the sheng U-Boot port ([SushyDev/u-boot](https://github.com/SushyDev/u-boot)) and [nixos-sheng](https://github.com/SushyDev/nixos-sheng), which the U-Boot boot chain is derived from
+- **[Murkiness4095](https://github.com/Murkiness4095)** – for [arch-sheng](https://github.com/Murkiness4095/arch-sheng) and the prebuilt U-Boot image used during the first bring-up, and for the `prefer-abl-memory-layout` U-Boot patch in [nixos-sheng](https://github.com/Murkiness4095/nixos-sheng)
 
 ---
 
 ## Related Projects
 
 - [debian-sheng](https://github.com/ianchb/debian-sheng) - Debian version for Xiaomi Pad 6S Pro
-- [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - Mainline kernel for SM8550
+- [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - Mainline kernel and its sheng config
 - [sheng-firmware](https://github.com/ianchb/sheng-firmware) - Device firmware files
+- [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages) - Device packages and kernel/U-Boot packaging
+- [nixos-sheng](https://github.com/SushyDev/nixos-sheng) - NixOS and the U-Boot port for sheng
+- [arch-sheng](https://github.com/Murkiness4095/arch-sheng) - Arch Linux and prebuilt U-Boot images for sheng
+- [Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) - Repartitioning notes and the statically linked parted
+- [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) - Keyboard backlight driver and tools
+- [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) - GNOME rotation, cover and power-key helpers

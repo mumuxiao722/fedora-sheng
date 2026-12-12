@@ -232,18 +232,23 @@ fastboot reboot
 本项目得益于以下优秀工作：
 
 - **[map220v](https://github.com/map220v)** – TWRP、主线内核移植以及使 Linux 能够在小米平板 6S Pro (sheng) 上运行的众多设备特定适配
-- **[ianchb](https://github.com/ianchb)** – 维护 [debian-sheng](https://github.com/ianchb/debian-sheng) 项目、用户态驱动以及各种设备特定软件包，本项目基于此衍生
+- **[ianchb](https://github.com/ianchb)** – 维护 [debian-sheng](https://github.com/ianchb/debian-sheng)、[sm8550-mainline](https://github.com/ianchb/sm8550-mainline) 和 [sheng-firmware](https://github.com/ianchb/sheng-firmware)；本项目的内核源码/配置、用户态驱动和设备包都基于这些工作
 - **[alghiffaryfa19](https://github.com/alghiffaryfa19)** – Qualcomm 传感器配置文件（sheng-sensors-file），以及用于调整分区的静态编译 `parted`
-- **[slhssb](https://github.com/slhssb)** – 键盘背光驱动（xiaomi-sheng-keyboard-backlight）
-- **[GhfunNiHe](https://github.com/GhfunNiHe)** – 自动分区扩容（growfs）实现，以及 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)，本 rootfs 的内核、固件和设备包现在都来自这里
-- **[code002-2](https://github.com/code002-2)** – WiFi 固件警告参考
-- **[DotRedstone](https://github.com/DotRedstone)** – 提供 [nixos-sheng](https://github.com/DotRedstone/nixos-sheng) 项目，其 `fake-tablet-mode` 的合盖/开盖息屏处理、`sheng-power-key-display-toggle` 服务及 `docs/hall-sensor-rotation.md` 调试记录，是 [`sheng-gnome-fix`](https://github.com/mumuxiao722/sheng-gnome-fix) 软件包中合盖/电源键处理的基础
-- **[CFM880](https://github.com/CFM880)** – 提供 [nabu-accelerometer](https://github.com/CFM880/nabu-accelerometer)，其 `userspace/nabu-tablet-mode.c`（GPL-2.0-only）是 `sheng-gnome-fix` 新 tablet-mode 核心的移植来源
+- **[slhssb](https://github.com/slhssb)** – 键盘背光驱动和用户态工具（xiaomi-sheng-keyboard-backlight）
+- **[GhfunNiHe](https://github.com/GhfunNiHe)** – [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)：本项目使用的设备包、内核和 U-Boot 打包都来自这里，另外还有自动分区扩容（growfs）实现
+- **[SushyDev](https://github.com/SushyDev)** – sheng 的 U-Boot 移植（[SushyDev/u-boot](https://github.com/SushyDev/u-boot)）和 [nixos-sheng](https://github.com/SushyDev/nixos-sheng)，U-Boot 启动链基于这些工作
+- **[Murkiness4095](https://github.com/Murkiness4095)** – [arch-sheng](https://github.com/Murkiness4095/arch-sheng) 和 bring-up 阶段使用的预编译 U-Boot 镜像，以及 [nixos-sheng](https://github.com/Murkiness4095/nixos-sheng) 里的 `prefer-abl-memory-layout` U-Boot 补丁
 
 ---
 
 ## 相关项目
 
 - [debian-sheng](https://github.com/ianchb/debian-sheng) - 小米平板 6S Pro 的 Debian 版本
-- [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - SM8550 主线内核
+- [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - SM8550 主线内核及其 sheng 配置
 - [sheng-firmware](https://github.com/ianchb/sheng-firmware) - 设备固件文件
+- [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages) - 设备包以及内核/U-Boot 打包
+- [nixos-sheng](https://github.com/SushyDev/nixos-sheng) - NixOS 和 sheng 的 U-Boot 移植
+- [arch-sheng](https://github.com/Murkiness4095/arch-sheng) - Arch Linux 和 sheng 的预编译 U-Boot 镜像
+- [Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) - 分区说明和静态编译的 parted
+- [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) - 键盘背光驱动和工具
+- [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) - GNOME 旋转、合盖和电源键辅助
