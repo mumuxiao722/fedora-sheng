@@ -506,11 +506,12 @@ jobs:
         run: |
           # Every repo section gets its own excludepkgs line; the helper is
           # idempotent and appends instead of clobbering an existing value.
-          # libcamera must come from sheng-fedora-packages, which carries the
-          # 0.8.0 build with the sheng sensor helpers.
+          # libcamera and its PipeWire plugin must come from
+          # sheng-fedora-packages, which carries the 0.8.0 build with the
+          # sheng sensor helpers.
           sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
-            iio-sensor-proxy 'libcamera*'
-          echo "✓ Fedora's iio-sensor-proxy and libcamera excluded"
+            iio-sensor-proxy 'libcamera*' pipewire-plugin-libcamera
+          echo "✓ Fedora's iio-sensor-proxy, libcamera and PipeWire plugin excluded"
 
       - name: "Install iio-sensor-proxy"
         run: |
