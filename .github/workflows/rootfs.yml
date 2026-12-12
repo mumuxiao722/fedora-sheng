@@ -480,12 +480,15 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
           echo "✓ Custom RPMs installed and verified"
 
-      - name: "Exclude Fedora's iio-sensor-proxy"
+      - name: "Exclude Fedora's iio-sensor-proxy and libcamera"
         run: |
           # Every repo section gets its own excludepkgs line; the helper is
           # idempotent and appends instead of clobbering an existing value.
-          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" iio-sensor-proxy
-          echo "✓ Fedora's iio-sensor-proxy excluded"
+          # libcamera must come from sheng-fedora-packages, which carries the
+          # 0.8.0 build with the sheng sensor helpers.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
+            iio-sensor-proxy 'libcamera*'
+          echo "✓ Fedora's iio-sensor-proxy and libcamera excluded"
 
       - name: "Install iio-sensor-proxy"
         run: |
