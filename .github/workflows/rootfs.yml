@@ -141,47 +141,11 @@ on:
 
 jobs:
   # ==========================================================================
-  # Build the one RPM that sheng-fedora-packages does not ship
-  # ==========================================================================
-  build-rpms:
-    name: "Build Keyboard Backlight RPM"
-    runs-on: ubuntu-24.04-arm
-    timeout-minutes: 30
-
-    steps:
-      - name: "Checkout Repo"
-        uses: actions/checkout@v7
-
-      - name: "Build RPM in Fedora Container"
-        run: |
-          FEDORA_VERSION=${{ inputs.fedora_version }}
-          echo "RPM_SUFFIX=fc${FEDORA_VERSION}" >> $GITHUB_ENV
-
-          podman pull registry.fedoraproject.org/fedora:${FEDORA_VERSION}
-
-          podman run --rm \
-            -v "${{ github.workspace }}:/workspace" \
-            -w /workspace \
-            registry.fedoraproject.org/fedora:${FEDORA_VERSION} \
-            bash /workspace/.github/build-rpms.sh "${FEDORA_VERSION}"
-
-      - name: "Upload xiaomi-sheng-keyboard-backlight RPM"
-        uses: actions/upload-artifact@v7
-        with:
-          name: xiaomi-sheng-keyboard-backlight-rpm-${{ env.RPM_SUFFIX }}
-          path: rpmbuild/RPMS/noarch/xiaomi-sheng-keyboard-backlight-*.rpm
-          retention-days: 3
-          if-no-files-found: error
-
-
-  # ==========================================================================
   # Build RootFS
   # ==========================================================================
   build-rootfs:
     name: "Build Fedora RootFS"
     runs-on: ubuntu-24.04-arm
-    needs: build-rpms
-    if: ${{ !cancelled() && needs.build-rpms.result == 'success' }}
     timeout-minutes: 60
 
     env:
@@ -237,12 +201,6 @@ jobs:
           sudo apt-get install -y tar xz-utils e2fsprogs dnf android-sdk-libsparse-utils
           echo "✓ Build tools installed"
 
-      - name: "Download RPM Artifacts"
-        uses: actions/download-artifact@v8
-        with:
-          path: rpms/
-          merge-multiple: true
-
       - name: "Resolve package release"
         run: |
           case "${{ inputs.fedora_version }}" in
@@ -270,30 +228,22 @@ jobs:
             --pattern 'alsa-xiaomi-sheng-*.rpm' \
             --pattern 'libssc-*.rpm' \
             --pattern 'sheng-sensors-*.rpm' \
-            --pattern 'sheng-fedora-configs-*.rpm' \
-            --pattern 'sheng-devauth-*.rpm' \
-            --pattern 'xiaomi-charger-mode-*.rpm' \
+            --pattern 'sheng-device-support-*.rpm' \
             --pattern 'xiaomi-mipps-auth-*.rpm' \
             --pattern 'xiaomi-pen-status-*.rpm' \
             --pattern 'xiaomi-sheng-fingerprint-*.rpm' \
             --pattern 'xiaomi-sheng-firmware-*.rpm' \
-            --pattern 'xiaomi-sheng-keyboard-helper-*.rpm' \
-            --pattern 'xiaomi-sheng-thp-*.rpm' \
             --pattern 'kernel-sm8550-*.rpm' \
             --pattern 'libva-v4l2-iris-*.rpm'
           for required in \
             'rpms/alsa-xiaomi-sheng-*.rpm' \
             'rpms/libssc-[0-9]*.rpm' \
             'rpms/sheng-sensors-*.rpm' \
-            'rpms/sheng-fedora-configs-*.rpm' \
-            'rpms/sheng-devauth-*.rpm' \
-            'rpms/xiaomi-charger-mode-*.rpm' \
+            'rpms/sheng-device-support-*.rpm' \
             'rpms/xiaomi-mipps-auth-*.rpm' \
             'rpms/xiaomi-pen-status-*.rpm' \
             'rpms/xiaomi-sheng-fingerprint-*.rpm' \
             'rpms/xiaomi-sheng-firmware-*.rpm' \
-            'rpms/xiaomi-sheng-keyboard-helper-*.rpm' \
-            'rpms/xiaomi-sheng-thp-*.rpm' \
             'rpms/libva-v4l2-iris-*.rpm'; do
             compgen -G "$required" >/dev/null \
               || { echo "::error::no match for $required"; exit 1; }
@@ -509,11 +459,10 @@ jobs:
 
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
-            rpm -q libssc sheng-sensors sheng-fedora-configs alsa-utils \
-              alsa-xiaomi-sheng sheng-devauth \
-              xiaomi-sheng-firmware xiaomi-sheng-thp xiaomi-sheng-keyboard-helper \
-              xiaomi-charger-mode xiaomi-mipps-auth xiaomi-pen-status \
-              xiaomi-sheng-fingerprint xiaomi-sheng-keyboard-backlight \
+            rpm -q libssc sheng-sensors sheng-device-support alsa-utils \
+              alsa-xiaomi-sheng \
+              xiaomi-sheng-firmware xiaomi-mipps-auth xiaomi-pen-status \
+              xiaomi-sheng-fingerprint \
               fastrpc fastrpc-services libva-v4l2-iris
             if rpm -q iio-sensor-proxy-ssc >/dev/null 2>&1; then
               echo "::error::iio-sensor-proxy-ssc should not be installed"
@@ -846,7 +795,7 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
           sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
-          # sheng-audio-init comes from sheng-fedora-configs and is required:
+          # sheng-audio-init comes from sheng-device-support and is required:
           # on-device testing showed audio only works with it enabled.  Its
           # %post already enables it; make that explicit here so a future
           # %post change cannot silently drop it.

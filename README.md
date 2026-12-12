@@ -123,16 +123,12 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 |---------|-------------|
 | [kernel-sm8550](https://github.com/ianchb/sm8550-mainline) | Mainline kernel, DTB and the prebuilt single/dual boot images |
 | [xiaomi-sheng-firmware](https://github.com/ianchb/sheng-firmware) | Device firmware blobs (WiFi, Bluetooth, DSP, ...) |
+| [sheng-device-support](https://github.com/GhfunNiHe/sheng-fedora-packages) | Consolidated device support: WLAN/suspend/audio config, devauth, charger mode, THP, keyboard helper and backlight |
 | [alsa-xiaomi-sheng](https://github.com/map220v/alsa-ucm-conf) | ALSA UCM2 audio configuration |
 | [sheng-sensors](#) | Sensor configuration, udev rules and the SensorPD service |
-| [sheng-fedora-configs](#) | Device configuration (WLAN, suspend, audio bring-up, ...) |
-| [sheng-devauth](https://github.com/ianchb/sheng_devauth) | Device authorization daemon |
 | [xiaomi-mipps-auth](https://github.com/ianchb/xiaomi-mipps-auth) | MIPPS authentication for fast charging |
-| [xiaomi-charger-mode](https://github.com/ianchb/xiaomi-charger-mode) | Charging screen when the charger is connected while the device is off |
-| [xiaomi-sheng-thp](https://github.com/ianchb/xiaomi-sheng-thp) | Touch data processing for finger and stylus |
 | [xiaomi-pen-status](https://github.com/ianchb/xiaomi-pen-status) | Stylus connection/battery status display |
 | [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 fingerprint sensor support (libfprint + fprintd) |
-| [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | Keyboard microphone indicator and angle-based input control |
 | [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core userspace library (patched to wait for the QMI service) |
 | [libva-v4l2-iris](https://github.com/FFT-infra/qualcomm-iris-vaapi) | Iris VA-API driver |
 
@@ -142,7 +138,6 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 |---------|--------|-------------|
 | iio-sensor-proxy | [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) | SSC-enabled proxy; Fedora's same-name package is excluded |
 | fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC library and DSP daemons |
-| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | built in this repo | Keyboard backlight brightness control |
 | [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | this project's release | GNOME auto-rotation, power-key display toggle, suspend disabled system-wide |
 | [denial-iio-bridge](https://github.com/mumuxiao722/denial-iio-bridge) | this project's release | `org.steinerd` shim over `iio-sensor-proxy`, so Denial auto-rotates; temporary until [denialwm/denial#391](https://github.com/denialwm/denial/issues/391) |
 

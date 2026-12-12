@@ -122,16 +122,12 @@
 |--------|------|
 | [kernel-sm8550](https://github.com/ianchb/sm8550-mainline) | 主线内核、DTB 以及预构建的单启动/双启动 boot 镜像 |
 | [xiaomi-sheng-firmware](https://github.com/ianchb/sheng-firmware) | 设备固件（WiFi、蓝牙、DSP 等） |
+| [sheng-device-support](https://github.com/GhfunNiHe/sheng-fedora-packages) | 合并的设备支持包：WLAN/挂起/音频配置、devauth、充电模式、THP、键盘助手和背光 |
 | [alsa-xiaomi-sheng](https://github.com/map220v/alsa-ucm-conf) | ALSA UCM2 音频配置 |
 | [sheng-sensors](#) | 传感器配置、udev 规则和 SensorPD 服务 |
-| [sheng-fedora-configs](#) | 设备配置（WLAN、挂起、音频初始化等） |
-| [sheng-devauth](https://github.com/ianchb/sheng_devauth) | 设备认证守护进程 |
 | [xiaomi-mipps-auth](https://github.com/ianchb/xiaomi-mipps-auth) | MIPPS 快充认证 |
-| [xiaomi-charger-mode](https://github.com/ianchb/xiaomi-charger-mode) | 关机充电显示 |
-| [xiaomi-sheng-thp](https://github.com/ianchb/xiaomi-sheng-thp) | 触摸数据处理（手指和手写笔） |
 | [xiaomi-pen-status](https://github.com/ianchb/xiaomi-pen-status) | 手写笔连接/电池状态显示 |
 | [xiaomi-sheng-fingerprint](https://github.com/ianchb/xiaomi-sheng-fingerprint) | FPC1553 指纹传感器支持（libfprint + fprintd） |
-| [xiaomi-sheng-keyboard-helper](https://github.com/ianchb/xiaomi-sheng-keyboard-helper) | 键盘麦克风指示灯和角度控制 |
 | [libssc](https://codeberg.org/DylanVanAssche/libssc) | Qualcomm Sensor Core 用户空间库（带等待 QMI 服务的补丁） |
 | [libva-v4l2-iris](https://github.com/FFT-infra/qualcomm-iris-vaapi) | Iris VA-API 驱动 |
 
@@ -141,7 +137,6 @@
 |--------|------|------|
 | iio-sensor-proxy | [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) | 启用 SSC 的代理；Fedora 官方同名包已被排除 |
 | fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC 库和 DSP 守护进程 |
-| [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) | 本仓库构建 | 键盘背光亮度控制 |
 | [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | 本项目的 Release | GNOME 自动旋转、电源键息屏锁屏、系统级禁用挂起 |
 | [denial-iio-bridge](https://github.com/mumuxiao722/denial-iio-bridge) | 本项目的 Release | 把 `iio-sensor-proxy` 包装成 `org.steinerd`，让 Denial 自动旋转；临时方案，直到 [denialwm/denial#391](https://github.com/denialwm/denial/issues/391) 解决 |
 
