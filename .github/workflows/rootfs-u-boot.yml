@@ -254,9 +254,9 @@ jobs:
       - name: "Resolve package release"
         run: |
           case "${{ inputs.fedora_version }}" in
-            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
-            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
-            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-44-kernel"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
+            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-45-kernel"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
+            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-rawhide-kernel" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
           esac
           echo "✓ package release resolved"
 
@@ -275,7 +275,7 @@ jobs:
             --dir rpms/ \
             --clobber \
             --pattern '*.rpm'
-          gh release download "$PKG_RELEASE" \
+          gh release download "$KERNEL_RELEASE" \
             --repo "$KERNEL_REPO" \
             --dir kernel/ \
             --clobber \
