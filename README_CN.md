@@ -150,6 +150,11 @@ sudo dnf upgrade --refresh
 - `libcamera`、`libcamera-gstreamer`、`pipewire-plugin-libcamera` 和 `iio-sensor-proxy` 来自 COPR：Fedora 官方同名包已写进 `excludepkgs`，升级不会把它们换回官方版本。
 - 如果某个包是当初用 Release RPM 手动装的，执行一次 `sudo dnf distro-sync <包名>` 切到 COPR 版本，后续升级才会继续跟随仓库。
 
+> **⚠️ 不要取消这些排除。** Fedora 官方的 `iio-sensor-proxy`、`libcamera*` 和
+> `pipewire-plugin-libcamera` 是通过 Fedora 仓库文件里的 `excludepkgs` 有意挡住的。
+> 官方构建没有 SSC 传感器支持和 sheng 的相机 helper，取消排除再升级会把它们换回来，
+> 自动旋转和两颗摄像头都会失效。
+
 ---
 
 ## 刷入设备

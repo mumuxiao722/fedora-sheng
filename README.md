@@ -159,6 +159,12 @@ sudo dnf upgrade --refresh
   build once with `sudo dnf distro-sync <package>` so later upgrades keep
   tracking the repository.
 
+> **⚠️ Do not remove these exclusions.** Fedora's `iio-sensor-proxy`,
+> `libcamera*` and `pipewire-plugin-libcamera` are held back by `excludepkgs`
+> in the Fedora repo files on purpose. Fedora's builds lack the SSC sensor
+> support and the sheng camera helpers, so dropping the exclusion and upgrading
+> switches back to them and breaks auto-rotation and both cameras.
+
 ---
 
 ## Flashing to Your Device
