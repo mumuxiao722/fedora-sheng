@@ -7,7 +7,7 @@ English: [porting-other-distros.en.md](porting-other-distros.en.md)
 
 目前只有 [fedora-sheng](https://github.com/mumuxiao722/fedora-sheng) 使用了下面这套组件，
 参考实现在 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)。
-本文说明每个组件解决什么问题、有哪些硬性版本约束，以及 Arch / Debian / openSUSE /
+本文说明每个组件解决什么问题、有哪些关键版本约束，以及 Arch / Debian / openSUSE /
 Alpine / NixOS 上大致怎么落地。示例命令以“能跑通”为目标，包名和路径请按自己发行版的
 规矩替换。
 
@@ -42,7 +42,7 @@ s5kjn1-sheng ───┘   │  xdg-desktop-portal / GNOME Camera / KDE        
 | --- | --- | --- |
 | 内核 `sm8550-mainline` + 补丁 | CAMSS / sensor / iris 驱动 | **必需** |
 | `v4l2loopback` 树外模块 | 通路 B 的虚拟摄像头 | 只有需要 `/dev/video40/41` 时必需 |
-| `libcamera` + sensor helper 补丁（0.7 / 0.8 均可） | 唯一能正确出图的上层 | **必需** |
+| `libcamera` + sensor helper 补丁（0.7 / 0.8 均可） | 不带 helper 也能出图，但视频流会有噪点 | **必需**（补丁建议加） |
 | `pipewire-plugin-libcamera` | 通路 A 的 SPA 插件 | 桌面环境必需；无 PipeWire 可跳过 |
 | `libva-v4l2-iris` | 硬件视频解码（VA-API） | 与相机无关，独立可选 |
 | `sheng-camera` | libcamera → v4l2loopback 桥 | 只有通路 B 需要 |
@@ -53,11 +53,13 @@ s5kjn1-sheng ───┘   │  xdg-desktop-portal / GNOME Camera / KDE        
 
 ---
 
-## 1. 先读：五个硬性约束
+## 1. 先读：五个关键约束
 
 这五条决定了移植的先后顺序，踩坑基本都出在这里。
 
-1. **libcamera 必须带 sensor helper 补丁，版本 0.7 / 0.8 都可以。**
+1. **建议给 libcamera 加 sensor helper 补丁；版本 0.7 / 0.8 都可以，不加也能出图。**
+   不带 helper 时 libcamera 退回默认增益模型：取景正常，但增益换算不对，
+   自动增益会把画面拉得过亮或过暗，暗部噪点明显。
    补丁只是在 `src/ipa/libipa/camera_sensor_helper.cpp` 末尾追加两个 helper，
    不依赖 0.8 才有的 API，0.7 的同一文件上下文完全一致，直接打就行。
    Fedora 的 spec 直接按 0.8 出，是提前对齐：Fedora 44/45 迟早会从 0.7 升到 0.8，
@@ -70,8 +72,8 @@ s5kjn1-sheng ───┘   │  xdg-desktop-portal / GNOME Camera / KDE        
 
 2. **sensor 的 media entity 名就是 helper 的查表键。**
    补丁把 sheng 侧的驱动 `driver.name` 从 `s5kjn1` 改成 `s5kjn1-sheng`，
-   helper 才能按名字区分两套增益语义。**内核补丁和 libcamera 补丁必须成对使用**：
-   只打一个，前/后摄会一个正常、一个严重过曝或过暗。
+   helper 才能按名字区分两套增益语义。**内核补丁和 libcamera 补丁要配套使用**：
+   只打一个，前/后摄会一个正常、另一个明显噪点或亮度异常。
 
 3. **`v4l2loopback` 要 ≥ 0.13.0，且与内核 vermagic 完全一致。**
    `sheng-camera` 依赖 0.13.0 引入的私有事件（见 §6.2）。树外模块必须用**同一份
@@ -106,7 +108,7 @@ s5kjn1-sheng ───┘   │  xdg-desktop-portal / GNOME Camera / KDE        
 | `0001-media-iris-decode-order-output-and-64-capture-buffers.patch` | iris 解码顺序输出、64 个 CAPTURE buffer | 用 VA-API 硬解时需要 |
 | `0002-media-iris-deblocking-filter-controls.patch` | iris 去块滤波控件（HFI gen2） | 同上 |
 | `0004-media-iris-preserve-timestamps-on-error-buffers.patch` | 错误 buffer 保留时间戳 | 同上，否则坏帧会让客户端等到同步超时 |
-| `0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch` | `.driver.name` → `s5kjn1-sheng` | **必需**，且必须配 libcamera 补丁 |
+| `0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch` | `.driver.name` → `s5kjn1-sheng` | **建议**，并配 libcamera 的 helper 补丁 |
 
 `0005` 并没有改 DT compatible，只改 I2C 驱动名，因此对设备树零影响；它来自
 [ianchb/sm8550-mainline#19](https://github.com/ianchb/sm8550-mainline/pull/19)，
@@ -215,7 +217,8 @@ depmod -a "$(uname -r)"
    直接以 0.8 为基线打包，省掉将来再迁移一次 ABI。
 
 补丁本身和版本无关，只往 helper 表末尾追加两个类，因此**给发行版现有的 libcamera
-包加补丁**就够了，不需要为了它升级或 backport 整个 libcamera。补丁改的是
+包加补丁**就够了，不需要为了它升级或 backport 整个 libcamera。补丁不是出图的前提：
+不加也能取景，只是增益换算走默认模型，视频流会有明显噪点。补丁改的是
 `src/ipa/libipa/camera_sensor_helper.cpp`：
 
 ```cpp
@@ -317,7 +320,7 @@ cam -c1 -C10 --file=/tmp/%03d.raw   # 直接抓 raw，排除上层因素
 
 - 枚举到设备但 `cam` 打不开 → 十有八九是 IPA 签名/strip 问题，看
   `LIBCAMERA_LOG_LEVELS=*` 或 `journalctl` 里的 “signature is not valid”；
-- 能出图但严重偏亮/偏暗 → helper 没匹配上，确认 entity 名与注册键完全一致
+- 能出图但画面有明显噪点（或偏亮/偏暗）→ helper 没匹配上，确认 entity 名与注册键完全一致
   （`s5kjn1-sheng`，带连字符）。
 
 ### 3.6 关于上游
@@ -651,8 +654,8 @@ v4l2-ctl -d /dev/video<N> --list-formats-out   # iris 解码节点，N 用 v4l2-
 | 症状 | 原因 | 处理 |
 | --- | --- | --- |
 | `cam -l` 有设备，打不开 | IPA 签名被 strip 破坏 | strip 后重跑 `ipa-sign-install.sh` |
-| 一个相机正常、另一个过曝/过暗 | 只打了内核补丁或只打了 libcamera 补丁 | 两个补丁成对使用 |
-| 图像整体偏暗但可控 | helper 增益模型不对 | 确认 entity 名与 helper 键一致 |
+| 一个相机正常、另一个有噪点或亮度不对 | 只打了内核补丁或只打了 libcamera 补丁 | 两个补丁配套使用 |
+| 画面有噪点、亮度异常 | helper 没匹配上，增益按默认模型换算 | 确认 entity 名与 helper 键一致 |
 | `insmod v4l2loopback` 报 vermagic | 模块与内核 `LOCALVERSION`/工具链不一致 | 用同一内核树和 `LLVM=1` 重编 |
 | `/dev/video40/41` 不存在 | 模块没加载或 `video_nr` 冲突 | 检查 `modprobe.d` 与 `dmesg` |
 | 设备存在但 `write()` 短写 | 像素格式/stride 不是紧凑 1280x720 YUYV | 用 `v4l2-ctl --all` 确认 `bytesperline` |

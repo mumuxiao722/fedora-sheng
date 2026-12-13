@@ -8,8 +8,8 @@ Written: 2026-12-13.
 Only [fedora-sheng](https://github.com/mumuxiao722/fedora-sheng) uses this component
 set today; the reference packaging lives in
 [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages).
-This document explains what each component is for, which version constraints are
-hard, and roughly how to land the stack on Arch, Debian, openSUSE, Alpine and NixOS.
+This document explains what each component is for, which version constraints
+matter, and roughly how to land the stack on Arch, Debian, openSUSE, Alpine and NixOS.
 Commands aim at "this actually works"; replace package names and paths with your
 distribution's conventions.
 
@@ -45,7 +45,7 @@ s5kjn1-sheng ────┘  │  xdg-desktop-portal / GNOME Camera / KDE      
 | --- | --- | --- |
 | Kernel `sm8550-mainline` + patches | CAMSS / sensor / iris drivers | **Required** |
 | `v4l2loopback` out-of-tree module | virtual camera for path B | only for `/dev/video40/41` |
-| `libcamera` + sensor helper patch (0.7 / 0.8 both fine) | the only layer that gets correct images | **Required** |
+| `libcamera` + sensor helper patch (0.7 / 0.8 both fine) | streams without the helper, but with visible noise | **Required** (patch recommended) |
 | `pipewire-plugin-libcamera` | SPA plugin for path A | desktop only; skip without PipeWire |
 | `libva-v4l2-iris` | hardware video decode (VA-API) | unrelated to the camera, optional |
 | `sheng-camera` | libcamera → v4l2loopback bridge | only for path B |
@@ -56,11 +56,14 @@ need. Everything else is an adaptation layer so ordinary desktop applications wo
 
 ---
 
-## 1. Read this first: five hard constraints
+## 1. Read this first: five key constraints
 
 These five decide the order of the work; nearly every pitfall is here.
 
-1. **libcamera must carry the sensor helper patch; 0.7 and 0.8 both work.**
+1. **Add the sensor helper patch to libcamera; 0.7 and 0.8 both work, and it is not required to get a picture.**
+   Without the helper libcamera falls back to the default gain model: the
+   viewfinder still works, but the gain conversion is wrong, auto gain pushes the
+   image too bright or too dark, and the shadows get visibly noisy.
    The patch only appends two helpers at the end of
    `src/ipa/libipa/camera_sensor_helper.cpp` and does not use any API that only
    exists in 0.8; the context in 0.7 is identical, so it applies directly.
@@ -77,8 +80,8 @@ These five decide the order of the work; nearly every pitfall is here.
 2. **The sensor's media entity name is the helper lookup key.**
    The patch renames the sheng driver's `driver.name` from `s5kjn1` to
    `s5kjn1-sheng` so the helper can tell the two gain models apart by name.
-   **The kernel patch and the libcamera patch must be used as a pair**: with only
-   one of them, one camera works and the other is badly over- or underexposed.
+   **The kernel patch and the libcamera patch belong together**: with only one of
+   them, one camera works and the other is visibly noisy or wrongly exposed.
 
 3. **`v4l2loopback` must be ≥ 0.13.0 and match the kernel vermagic exactly.**
    `sheng-camera` relies on a private event introduced in 0.13.0 (see §6.2).
@@ -117,7 +120,7 @@ ignore it when porting).
 | `0001-media-iris-decode-order-output-and-64-capture-buffers.patch` | iris decode-order output, 64 CAPTURE buffers | for VA-API hardware decode |
 | `0002-media-iris-deblocking-filter-controls.patch` | iris deblocking filter controls (HFI gen2) | same |
 | `0004-media-iris-preserve-timestamps-on-error-buffers.patch` | keep timestamps on error buffers | same; without it a corrupt frame makes the client wait for a sync timeout |
-| `0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch` | `.driver.name` → `s5kjn1-sheng` | **required**, and must be paired with the libcamera patch |
+| `0005-media-i2c-s5kjn1-sheng-rename-sensor-model.patch` | `.driver.name` → `s5kjn1-sheng` | **recommended**, paired with the libcamera helper patch |
 
 `0005` does not touch the DT compatible, only the I2C driver name, so it has zero
 effect on the device tree. It comes from
@@ -236,7 +239,9 @@ Two reasons:
 
 The patch is version independent: it only appends two classes to the helper table,
 so **adding it to your distribution's existing libcamera package** is enough. There
-is no need to upgrade or backport all of libcamera for it. The patch touches
+is no need to upgrade or backport all of libcamera for it. It is not a prerequisite
+for streaming either: without it the gain conversion falls back to the default and
+the stream gets visibly noisy. The patch touches
 `src/ipa/libipa/camera_sensor_helper.cpp`:
 
 ```cpp
@@ -342,8 +347,9 @@ cam -c1 -C10 --file=/tmp/%03d.raw   # grab raw directly, rule out upper layers
 
 - Device enumerates but `cam` cannot open it → almost certainly IPA signature/strip;
   check `LIBCAMERA_LOG_LEVELS=*` or "signature is not valid" in `journalctl`;
-- Frames come out but are badly bright/dark → helper did not match; make sure the
-  entity name equals the registered key exactly (`s5kjn1-sheng`, with the hyphen).
+- Frames come out but are visibly noisy (or wrongly bright/dark) → helper did not
+  match; make sure the entity name equals the registered key exactly
+  (`s5kjn1-sheng`, with the hyphen).
 
 ### 3.6 About upstream
 
@@ -704,8 +710,8 @@ v4l2-ctl -d /dev/video<N> --list-formats-out   # iris decode node; find N with v
 | Symptom | Cause | Fix |
 | --- | --- | --- |
 | `cam -l` lists devices but cannot open | IPA signature broken by strip | re-run `ipa-sign-install.sh` after strip |
-| one camera fine, the other over/underexposed | only the kernel or only the libcamera patch applied | use both patches together |
-| image uniformly dark but controllable | wrong helper gain model | make the entity name match the helper key |
+| one camera fine, the other noisy or wrongly exposed | only the kernel or only the libcamera patch applied | use both patches together |
+| noisy image, brightness off | helper did not match; gain uses the default model | make the entity name match the helper key |
 | `insmod v4l2loopback` complains about vermagic | module `LOCALVERSION`/toolchain differs | rebuild with the same kernel tree and `LLVM=1` |
 | `/dev/video40/41` missing | module not loaded or `video_nr` conflict | check `modprobe.d` and `dmesg` |
 | device exists but `write()` is short | format/stride is not packed 1280x720 YUYV | check `bytesperline` with `v4l2-ctl --all` |
