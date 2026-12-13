@@ -139,6 +139,28 @@ Taken from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm`,
 
 ---
 
+## Updating Packages
+
+The image keeps the sheng and pocketblue COPR repositories in
+`/etc/yum.repos.d`, so a normal system upgrade picks up new versions:
+
+```bash
+sudo dnf upgrade --refresh
+```
+
+- `kernel-sm8550` updates `/boot/sheng/vmlinuz` and `sheng.dtb` and refreshes
+  `depmod` from its `%posttrans`; reboot to boot the new kernel. `extlinux.conf`
+  is left untouched.
+- `libcamera`, `libcamera-gstreamer`, `pipewire-plugin-libcamera` and
+  `iio-sensor-proxy` resolve from the COPR repositories because Fedora's
+  packages of the same name are in `excludepkgs`; an upgrade does not switch
+  them back to Fedora's builds.
+- If a package was installed by hand from a release RPM, move it to the COPR
+  build once with `sudo dnf distro-sync <package>` so later upgrades keep
+  tracking the repository.
+
+---
+
 ## Flashing to Your Device
 
 ### Prerequisites

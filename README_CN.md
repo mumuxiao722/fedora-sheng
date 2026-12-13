@@ -138,6 +138,20 @@ rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽�
 
 ---
 
+## 更新软件包
+
+镜像内保留了两个 COPR 仓库（sheng-fedora-packages 和 pocketblue/common），常规系统升级即可拿到新版本：
+
+```bash
+sudo dnf upgrade --refresh
+```
+
+- `kernel-sm8550` 的 `%posttrans` 会更新 `/boot/sheng/vmlinuz`、`sheng.dtb` 并刷新 `depmod`；重启后生效，`extlinux.conf` 不会被改动。
+- `libcamera`、`libcamera-gstreamer`、`pipewire-plugin-libcamera` 和 `iio-sensor-proxy` 来自 COPR：Fedora 官方同名包已写进 `excludepkgs`，升级不会把它们换回官方版本。
+- 如果某个包是当初用 Release RPM 手动装的，执行一次 `sudo dnf distro-sync <包名>` 切到 COPR 版本，后续升级才会继续跟随仓库。
+
+---
+
 ## 刷入设备
 
 ### 前提条件
