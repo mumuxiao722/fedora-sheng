@@ -3,12 +3,10 @@
 
 name: Build Fedora RootFS (U-Boot)
 
-# Device packages and the U-Boot kernel both come from upstream
-# GhfunNiHe/sheng-fedora-packages; keep the pin in one place.
+# Device packages and the kernel come from the upstream COPR; the U-Boot
+# image still comes from the u-boot repository's rolling release.
 env:
-  UPSTREAM_REPO: GhfunNiHe/sheng-fedora-packages
-  # U-Boot built from mumuxiao722/u-boot with the ESP change reverted; the
-  # env boots /boot/extlinux/extlinux.conf from PARTLABEL=userdata.
+  COPR_RESULTS: https://download.copr.fedorainfracloud.org/results/a0d8c926/sheng-fedora-packages
   UBOOT_REPO: mumuxiao722/u-boot
   UBOOT_TAG: build-20261211-a010a26
 
@@ -206,58 +204,32 @@ jobs:
           sudo apt-get install -y tar xz-utils e2fsprogs dnf android-sdk-libsparse-utils
           echo "✓ Build tools installed"
 
-      - name: "Resolve package release"
+      - name: "Resolve COPR chroot"
         run: |
           case "${{ inputs.fedora_version }}" in
-            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
-            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
-            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+            44)      echo "COPR_DIR=fedora-44" >> $GITHUB_ENV ;;
+            45)      echo "COPR_DIR=fedora-45" >> $GITHUB_ENV ;;
+            rawhide) echo "COPR_DIR=fedora-rawhide" >> $GITHUB_ENV ;;
           esac
-          echo "✓ package release resolved"
+          echo "✓ COPR chroot resolved"
 
-      # Every RPM, including the kernel, comes from the upstream release.
-      # The tag is version-specific and resolved above.
-      #
       # U-Boot boots from the kernel package's extlinux.conf on the rootfs,
-      # so this workflow does not build a boot.img at all.
-      - name: "Download sheng-fedora-packages RPMs"
+      # so this workflow only needs the U-Boot image; the packages come from
+      # the COPR repo written into the image below.
+      - name: "Download U-Boot image"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          gh release download "$PKG_RELEASE" \
-            --repo "$UPSTREAM_REPO" \
-            --dir rpms/ \
-            --clobber \
-            --pattern '*.rpm'
-          # The release carries both the device packages and the U-Boot
-          # kernel; drop the devel tree, it is only for out-of-tree builds.
-          rm -f rpms/kernel-sm8550-devel-*.rpm
           gh release download "$UBOOT_TAG" \
             --repo "$UBOOT_REPO" \
             --dir uboot/ \
             --clobber \
             --pattern 'boot-uboot-sheng.img'
-          for required in \
-            'rpms/alsa-xiaomi-sheng-*.rpm' \
-            'rpms/libssc-[0-9]*.rpm' \
-            'rpms/sheng-sensors-*.rpm' \
-            'rpms/sheng-device-support-*.rpm' \
-            'rpms/xiaomi-mipps-auth-*.rpm' \
-            'rpms/xiaomi-pen-status-*.rpm' \
-            'rpms/xiaomi-sheng-fingerprint-*.rpm' \
-            'rpms/xiaomi-sheng-firmware-*.rpm' \
-            'rpms/libva-v4l2-iris-*.rpm'; do
-            compgen -G "$required" >/dev/null \
-              || { echo "::error::no match for $required"; exit 1; }
-          done
-          compgen -G 'rpms/kernel-sm8550-*.rpm' >/dev/null \
-            || { echo "::error::no kernel-sm8550 RPM downloaded"; exit 1; }
           compgen -G 'uboot/boot-uboot-sheng.img' >/dev/null \
             || { echo "::error::no U-Boot image downloaded"; exit 1; }
-
-          ls -l rpms/*.rpm uboot/boot-uboot-sheng.img
-          echo "✓ U-Boot packages downloaded ($PKG_RELEASE)"
+          ls -l uboot/boot-uboot-sheng.img
+          echo "✓ U-Boot image downloaded ($UBOOT_TAG)"
 
       - name: "Download sheng-gnome-fix RPM (GNOME Auto-Rotation, Power Key & Suspend)"
         if: ${{ inputs.desktop == 'GNOME' }}
@@ -452,6 +424,24 @@ jobs:
           EOF
           echo "✓ pocketblue COPR repo written"
 
+      - name: "Write sheng COPR repo"
+        run: |
+          # Packages and the kernel come from here; the repo is the same
+          # source the upstream release is built from.
+          sudo tee "$ROOTFS_MOUNT/etc/yum.repos.d/_copr:copr.fedorainfracloud.org:a0d8c926:sheng-fedora-packages.repo" > /dev/null <<EOF
+          [copr:copr.fedorainfracloud.org:a0d8c926:sheng-fedora-packages]
+          name=Copr repo for sheng-fedora-packages owned by a0d8c926
+          baseurl=${COPR_RESULTS}/${COPR_DIR}-\$basearch/
+          type=rpm-md
+          skip_if_unavailable=True
+          gpgcheck=1
+          gpgkey=${COPR_RESULTS}/pubkey.gpg
+          repo_gpgcheck=0
+          enabled=1
+          enabled_metadata=1
+          EOF
+          echo "✓ sheng COPR repo written"
+
       - name: "Configure fstab"
         run: |
           PARTITION="${{ steps.partition.outputs.label }}"
@@ -459,19 +449,39 @@ jobs:
             sudo tee "$ROOTFS_MOUNT/etc/fstab" > /dev/null
           echo "✓ fstab configured: root=PARTLABEL=$PARTITION"
 
-      - name: "Install Custom RPMs"
+      - name: "Exclude Fedora's iio-sensor-proxy and libcamera"
         run: |
-          # Every device RPM (sheng-fedora-packages), sheng-gnome-fix and
-          # denial are merged into rpms/.  iio-sensor-proxy comes from the
-          # pocketblue repo in the next steps.
-          cp rpms/*.rpm "$ROOTFS_MOUNT/tmp/"
-          sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
-          sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
+          # Every repo section gets its own excludepkgs line; the helper is
+          # idempotent and appends instead of clobbering an existing value.
+          # libcamera, its PipeWire plugin and iio-sensor-proxy must come
+          # from the COPR repos, not Fedora.
+          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
+            iio-sensor-proxy 'libcamera*' pipewire-plugin-libcamera
+          echo "✓ Fedora's iio-sensor-proxy, libcamera and PipeWire plugin excluded"
+
+      - name: "Install sheng packages from COPR"
+        run: |
+          # Everything from sheng-fedora-packages, including the U-Boot
+          # kernel, resolves from the COPR repo written above.  The devel
+          # subpackage is intentionally not installed.
+          sudo chroot "$ROOTFS_MOUNT" dnf install -y \
+            kernel-sm8550 sheng-device-support sheng-sensors \
+            alsa-xiaomi-sheng libssc libva-v4l2-iris \
+            libcamera libcamera-gstreamer \
+            xiaomi-mipps-auth xiaomi-pen-status \
+            xiaomi-sheng-fingerprint xiaomi-sheng-firmware
+
+          # Local RPMs that are not in COPR (sheng-gnome-fix, denial).
+          if compgen -G "rpms/*.rpm" >/dev/null; then
+            cp rpms/*.rpm "$ROOTFS_MOUNT/tmp/"
+            sudo chroot "$ROOTFS_MOUNT" bash -c "dnf install -y /tmp/*.rpm"
+            sudo rm -f "$ROOTFS_MOUNT/tmp/"*.rpm
+          fi
 
           sudo chroot "$ROOTFS_MOUNT" bash -c '
             set -e
             rpm -q libssc sheng-sensors sheng-device-support alsa-utils \
-              alsa-xiaomi-sheng \
+              alsa-xiaomi-sheng libcamera libcamera-gstreamer \
               xiaomi-sheng-firmware xiaomi-mipps-auth xiaomi-pen-status \
               xiaomi-sheng-fingerprint \
               fastrpc fastrpc-services libva-v4l2-iris
@@ -487,20 +497,8 @@ jobs:
             test -f /usr/lib/systemd/system/sheng-wlan.service
           '
 
-          KERNEL_PKG="kernel-sm8550"
-          sudo chroot "$ROOTFS_MOUNT" rpm -q "$KERNEL_PKG"
-          echo "✓ Custom RPMs installed and verified"
-
-      - name: "Exclude Fedora's iio-sensor-proxy and libcamera"
-        run: |
-          # Every repo section gets its own excludepkgs line; the helper is
-          # idempotent and appends instead of clobbering an existing value.
-          # libcamera and its PipeWire plugin must come from
-          # sheng-fedora-packages, which carries the 0.8.0 build with the
-          # sheng sensor helpers.
-          sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
-            iio-sensor-proxy 'libcamera*' pipewire-plugin-libcamera
-          echo "✓ Fedora's iio-sensor-proxy, libcamera and PipeWire plugin excluded"
+          sudo chroot "$ROOTFS_MOUNT" rpm -q kernel-sm8550
+          echo "✓ sheng packages installed and verified"
 
       - name: "Install iio-sensor-proxy"
         run: |
