@@ -877,11 +877,14 @@ jobs:
           # The main adsprpcd already opens the adsp listener; the audiopd
           # unit opens a second one and fails with out of memory.  It is a
           # static unit started by udev, so disable is a no-op: mask it.
-          sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd_audiopd.service || true
+          sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd_audiopd.service
+          # adsprpcd-sensorspd passes "sensorspd", which the daemon rejects,
+          # and sheng has no sensor DSP device.  Mask it until fastrpc is
+          # fixed upstream.
+          sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd-sensorspd.service
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-devauth
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
-          sudo chroot "$ROOTFS_MOUNT" systemctl enable adsprpcd-sensorspd
           # sheng-audio-init comes from sheng-device-support and is required:
           # on-device testing showed audio only works with it enabled.  Its
           # %post already enables it; make that explicit here so a future
