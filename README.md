@@ -61,7 +61,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Username** | Username for the non-root user | string | `username` |
 | **Hostname** | System hostname | string | `xiaomi-sheng` |
 | **System language** | System locale | `None (C.UTF-8)` / `en_US.UTF-8` / `zh_CN.UTF-8` / `zh_TW.UTF-8` / `ja_JP.UTF-8` / `ko_KR.UTF-8` / `de_DE.UTF-8` / `fr_FR.UTF-8` / `es_ES.UTF-8` / `ru_RU.UTF-8` | `None (C.UTF-8)` |
-| **Boot mode** | Which partition Fedora boots from | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
+| **Boot mode** | Which partition Fedora boots from: `single` boots from `userdata`, `dual` needs the `linux` partition | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
 | **Custom partition** | Partition name (required when boot_mode=custom) | any partition name | *(empty)* |
 | **Extra packages** | Extra packages to install (space-separated) | string | *(empty)* |
 
@@ -75,24 +75,20 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 > 
 > **Fedora 45 and rawhide are fully supported for GNOME Mobile as of December 2026.**
 
-### U-Boot boot chain
+### Boot flow
 
 The rootfs boots through U-Boot: the U-Boot image is flashed to `boot_b` (both slots for single boot) and boots Linux from `/boot/extlinux/extlinux.conf` on the filesystem, so there is no `boot.img`.
 
-| Parameter | Values | Notes |
-|-----------|--------|-------|
-| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. |
-| **Boot mode** | `single (userdata)` (default) / `dual (linux)` / `custom` | `single` boots from `userdata`; `dual` needs the `linux` partition. |
-| **Outputs** | `rootfs.img` + `boot-uboot-sheng.img` | The U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
-| **Kernel updates** | `dnf upgrade` | `/boot/sheng/vmlinuz` and `sheng.dtb` update in place; `extlinux.conf` stays untouched. |
-| **Menu** | `/boot/sheng-bootmenu.env` | Menu labels come from the rootfs and replace U-Boot's built-in "Boot NixOS". |
+- **Outputs** — `rootfs.img` plus `boot-uboot-sheng.img`; the U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`.
+- **Kernel updates** — `dnf upgrade`; `/boot/sheng/vmlinuz` and `sheng.dtb` update in place and `extlinux.conf` stays untouched.
+- **Menu** — `/boot/sheng-bootmenu.env`; labels come from the rootfs and replace U-Boot's built-in "Boot NixOS".
 
 ### Kernel and firmware
 
 The kernel (`kernel-sm8550`) and firmware are not configurable inputs: they
 come from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm` or
 `fedora-rawhide-rpm`) of `SHENG_PACKAGES_REPO` in
-`.github/workflows/rootfs-u-boot.yml`.  Point that at a fork to change them.
+`.github/workflows/rootfs.yml`.  Point that at a fork to change them.
 
 > **Notes**  
 > - To use a custom password, you **must** create a repository secret named `ROOTFS_PASSWORD` before running the workflow.  
@@ -108,7 +104,7 @@ This repo no longer builds a kernel itself. To use your own kernel:
 1. Fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. Change `kernel-sm8550/kernel-sm8550.spec` (version, config, patches) and build it there
 3. Publish a release containing `kernel-sm8550-*.rpm`
-4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs-u-boot.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
+4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
 
 ---
 

@@ -61,7 +61,7 @@
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |
 | **Hostname** | 系统主机名 | 字符串 | `xiaomi-sheng` |
 | **System language** | 系统语言环境 | `None (C.UTF-8)` / `en_US.UTF-8` / `zh_CN.UTF-8` / `zh_TW.UTF-8` / `ja_JP.UTF-8` / `ko_KR.UTF-8` / `de_DE.UTF-8` / `fr_FR.UTF-8` / `es_ES.UTF-8` / `ru_RU.UTF-8` | `None (C.UTF-8)` |
-| **Boot mode** | Fedora 从哪个分区启动 | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
+| **Boot mode** | Fedora 从哪个分区启动：`single` 从 `userdata` 启动，`dual` 需要 `linux` 分区 | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
 | **Custom partition** | 分区名称（boot_mode=custom 时必填） | 任意分区名称 | *（空）* |
 | **Extra packages** | 额外安装的软件包（空格分隔） | 字符串 | *（空）* |
 
@@ -75,24 +75,18 @@
 > 
 > **截至 2026 年 12 月，Fedora 45 与 rawhide 完全支持 GNOME Mobile。**
 
-### U-Boot 工作流
-
-### U-Boot 启动链
+### 启动流程
 
 rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽都刷），从文件系统的 `/boot/extlinux/extlinux.conf` 启动 Linux，不生成 `boot.img`。
 
-| 参数 | 取值 | 说明 |
-|------|------|------|
-| **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。 |
-| **Boot mode** | `single (userdata)`（默认） / `dual (linux)` / `custom` | `single` 从 `userdata` 启动；`dual` 需要 `linux` 分区。 |
-| **产物** | `rootfs.img` + `boot-uboot-sheng.img` | U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
-| **内核更新** | `dnf upgrade` | 直接更新 `/boot/sheng/vmlinuz` 和 `sheng.dtb`，`extlinux.conf` 不变。 |
-| **菜单** | `/boot/sheng-bootmenu.env` | 菜单项由 rootfs 提供，覆盖 U-Boot 内置的 "Boot NixOS"。 |
+- **产物** —— `rootfs.img` 和 `boot-uboot-sheng.img`；U-Boot 镜像刷到 `boot_b`（单系统两个槽都刷），rootfs 刷到 `linux`/`userdata`。
+- **内核更新** —— `dnf upgrade`；`/boot/sheng/vmlinuz` 和 `sheng.dtb` 原地更新，`extlinux.conf` 保持不变。
+- **菜单** —— `/boot/sheng-bootmenu.env`；菜单项由 rootfs 提供，覆盖 U-Boot 内置的 "Boot NixOS"。
 
 ### 内核与固件
 
 内核（`kernel-sm8550`）和固件不再作为输入项，统一来自
-`.github/workflows/rootfs-u-boot.yml` 里 `SHENG_PACKAGES_REPO` 的对应版本 Release
+`.github/workflows/rootfs.yml` 里 `SHENG_PACKAGES_REPO` 的对应版本 Release
 （`fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm`）。要换内核或固件就指向自己的 fork。
 
 > **注意**  
@@ -109,7 +103,7 @@ rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽�
 1. fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. 修改 `kernel-sm8550/kernel-sm8550.spec`（版本、config、补丁）并在那边构建
 3. 发布包含 `kernel-sm8550-*.rpm` 的 Release
-4. 把 `.github/workflows/rootfs-u-boot.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
+4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
 
 ---
 

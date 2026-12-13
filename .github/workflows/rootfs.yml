@@ -1,7 +1,7 @@
 # Copyright (C) 2026 mumuxiao722 <zy349931@163.com>
 # Licensed under the GPL-3.0-or-later. See LICENSE for details.
 
-name: Build Fedora RootFS (U-Boot)
+name: Build Fedora RootFS
 
 # Device packages and the kernel come from the upstream COPR; the U-Boot
 # image still comes from the u-boot repository's rolling release.
