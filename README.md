@@ -10,7 +10,7 @@
 
 ## Overview
 
-This project uses **GitHub Actions** to automatically build a Fedora root filesystem for the Xiaomi Pad 6S Pro (sheng), providing a flashable `rootfs.img` and `boot.img`.  
+This project uses **GitHub Actions** to automatically build a Fedora root filesystem for the Xiaomi Pad 6S Pro (sheng), providing a flashable `rootfs.img` and U-Boot image (`boot-uboot-sheng.img`).  
 Simply start a workflow in your own repository and you will have a ready-to-use Fedora environment.
 
 ---
@@ -36,7 +36,7 @@ Click the green **Run workflow** button to start the build.
 ### 3. Download Artifacts
 
 Once the workflow finishes, open the summary page of that run.  
-Under the **Artifacts** section, download `rootfs-*.zip` and `boot-*.zip` (GitHub Actions compresses the raw `.img` files into zip archives).
+Under the **Artifacts** section, download the `rootfs-*.zip` and `u-boot-sheng-*.zip` artifacts (plus `sha256sums-*`).
 
 ---
 
@@ -54,14 +54,14 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Plasma Mobile** | Use Plasma Mobile shell instead of Plasma Desktop (only when Desktop=KDE Plasma). Tested working with plasma-login-manager. | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
-| **Quiet Boot** | Quiet boot and Plymouth: `on` = quiet/splash, `off` = verbose | `on` / `off` | `on` |
+| **Quiet Boot** | `off` = verbose (default), `on` = quiet/splash, `all` = quiet entry first and verbose entry second | `off` / `on` / `all` | `off` |
 | **SELinux** | SELinux mode. `permissive` removes the config (libselinux's default without one); `enforcing` keeps Fedora's config; `disabled` opts out. | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | Plymouth theme when Quiet Boot is on (only used when Quiet Boot is enabled) | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | Whether the created user should be logged in automatically | `true` / `false` | `true` |
 | **Username** | Username for the non-root user | string | `username` |
 | **Hostname** | System hostname | string | `xiaomi-sheng` |
 | **System language** | System locale | `None (C.UTF-8)` / `en_US.UTF-8` / `zh_CN.UTF-8` / `zh_TW.UTF-8` / `ja_JP.UTF-8` / `ko_KR.UTF-8` / `de_DE.UTF-8` / `fr_FR.UTF-8` / `es_ES.UTF-8` / `ru_RU.UTF-8` | `None (C.UTF-8)` |
-| **Boot mode** | Which partition Fedora boots from | `single (userdata)` / `dual (linux)` / `custom` | `dual (linux)` |
+| **Boot mode** | Which partition Fedora boots from | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
 | **Custom partition** | Partition name (required when boot_mode=custom) | any partition name | *(empty)* |
 | **Extra packages** | Extra packages to install (space-separated) | string | *(empty)* |
 
@@ -75,15 +75,15 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 > 
 > **Fedora 45 and rawhide are fully supported for GNOME Mobile as of December 2026.**
 
-### U-Boot workflow
+### U-Boot boot chain
 
-`rootfs-u-boot.yml` builds the same rootfs for the U-Boot boot chain: U-Boot sits on `boot_b` (both slots for single boot) and boots Linux from `/boot/extlinux/extlinux.conf`, so there is no `boot.img`. The inputs that differ:
+The rootfs boots through U-Boot: the U-Boot image is flashed to `boot_b` (both slots for single boot) and boots Linux from `/boot/extlinux/extlinux.conf` on the filesystem, so there is no `boot.img`.
 
-| Parameter | U-Boot workflow | Difference |
-|-----------|-----------------|------------|
-| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. The regular workflow only has `on` / `off` because `boot.img` has no menu. |
-| **Boot mode** | `single (userdata)` | The U-Boot image is built for `userdata`; dual (`linux`) needs another build. |
-| **Outputs** | `rootfs.img` + `uboot-*.img` | No `boot.img`; the U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
+| Parameter | Values | Notes |
+|-----------|--------|-------|
+| **Quiet Boot** | `off` / `on` / `all` | `off` (default) keeps the package's verbose fallback untouched; `on` seds quiet/splash into the entry; `all` inserts a quiet entry before the verbose one, so quiet is first and verbose second. |
+| **Boot mode** | `single (userdata)` (default) / `dual (linux)` / `custom` | `single` boots from `userdata`; `dual` needs the `linux` partition. |
+| **Outputs** | `rootfs.img` + `boot-uboot-sheng.img` | The U-Boot image goes to `boot_b` (or both slots), the rootfs to `linux`/`userdata`. |
 | **Kernel updates** | `dnf upgrade` | `/boot/sheng/vmlinuz` and `sheng.dtb` update in place; `extlinux.conf` stays untouched. |
 | **Menu** | `/boot/sheng-bootmenu.env` | Menu labels come from the rootfs and replace U-Boot's built-in "Boot NixOS". |
 
@@ -92,7 +92,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 The kernel (`kernel-sm8550`) and firmware are not configurable inputs: they
 come from the version-specific release (`fedora-44-rpm`, `fedora-45-rpm` or
 `fedora-rawhide-rpm`) of `SHENG_PACKAGES_REPO` in
-`.github/workflows/rootfs.yml`.  Point that at a fork to change them.
+`.github/workflows/rootfs-u-boot.yml`.  Point that at a fork to change them.
 
 > **Notes**  
 > - To use a custom password, you **must** create a repository secret named `ROOTFS_PASSWORD` before running the workflow.  
@@ -108,7 +108,7 @@ This repo no longer builds a kernel itself. To use your own kernel:
 1. Fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. Change `kernel-sm8550/kernel-sm8550.spec` (version, config, patches) and build it there
 3. Publish a release containing `kernel-sm8550-*.rpm`
-4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
+4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs-u-boot.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
 
 ---
 
@@ -195,8 +195,8 @@ The commands below assume:
 # 1. Erase dtbo
 fastboot erase dtbo_b
 
-# 2. Flash the boot image
-fastboot flash boot_b boot.img
+# 2. Flash the U-Boot image
+fastboot flash boot_b boot-uboot-sheng.img
 
 # 3. Flash the root filesystem to the linux partition
 fastboot flash linux rootfs.img

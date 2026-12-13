@@ -10,7 +10,7 @@
 
 ## 项目概述
 
-本项目使用 **GitHub Actions** 自动构建适用于小米平板 6S Pro (sheng) 的 Fedora 根文件系统，提供可刷入的 `rootfs.img` 和 `boot.img`。  
+本项目使用 **GitHub Actions** 自动构建适用于小米平板 6S Pro (sheng) 的 Fedora 根文件系统，提供可刷入的 `rootfs.img` 和 U-Boot 镜像（`boot-uboot-sheng.img`）。  
 只需在您自己的仓库中启动工作流，即可获得一个开箱即用的 Fedora 环境。
 
 ---
@@ -36,7 +36,7 @@
 ### 3. 下载产物
 
 工作流完成后，打开该运行的摘要页面。  
-在 **Artifacts** 部分，下载 `rootfs-*.zip` 和 `boot-*.zip`（GitHub Actions 会将原始 `.img` 文件压缩为 zip 归档）。
+在 **Artifacts** 部分，下载 `rootfs-*.zip`、`u-boot-sheng-*.zip` 和 `sha256sums-*`（GitHub Actions 会将原始 `.img` 文件压缩为 zip 归档）。
 
 ---
 
@@ -54,14 +54,14 @@
 | **Plasma Mobile** | 使用 Plasma Mobile 界面而非 Plasma Desktop（仅 Desktop=KDE Plasma 时有效）。已配合 plasma-login-manager 测试可用。 | `true` / `false` | `false` |
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
-| **Quiet Boot** | 静默启动与 Plymouth：`on` 静默+splash，`off` 详细输出 | `on` / `off` | `on` |
+| **Quiet Boot** | `off` 详细输出（默认），`on` 静默+splash，`all` 静默条目在前、详细条目在后 | `off` / `on` / `all` | `off` |
 | **SELinux** | SELinux 模式。`permissive` 删除配置文件（libselinux 无配置时即 permissive）；`enforcing` 保留 Fedora 自带配置；`disabled` 完全关闭。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |
 | **Hostname** | 系统主机名 | 字符串 | `xiaomi-sheng` |
 | **System language** | 系统语言环境 | `None (C.UTF-8)` / `en_US.UTF-8` / `zh_CN.UTF-8` / `zh_TW.UTF-8` / `ja_JP.UTF-8` / `ko_KR.UTF-8` / `de_DE.UTF-8` / `fr_FR.UTF-8` / `es_ES.UTF-8` / `ru_RU.UTF-8` | `None (C.UTF-8)` |
-| **Boot mode** | Fedora 从哪个分区启动 | `single (userdata)` / `dual (linux)` / `custom` | `dual (linux)` |
+| **Boot mode** | Fedora 从哪个分区启动 | `single (userdata)` / `dual (linux)` / `custom` | `single (userdata)` |
 | **Custom partition** | 分区名称（boot_mode=custom 时必填） | 任意分区名称 | *（空）* |
 | **Extra packages** | 额外安装的软件包（空格分隔） | 字符串 | *（空）* |
 
@@ -77,20 +77,22 @@
 
 ### U-Boot 工作流
 
-`rootfs-u-boot.yml` 生成同一套 rootfs，但启动链换成 U-Boot：U-Boot 放在 `boot_b`（单系统两个槽都刷），从 `/boot/extlinux/extlinux.conf` 启动 Linux，不生成 `boot.img`。与上表不同的输入：
+### U-Boot 启动链
 
-| 参数 | U-Boot 工作流 | 区别 |
-|------|----------------|------|
-| **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。普通工作流只有 `on` / `off`，因为 `boot.img` 没有菜单。 |
-| **Boot mode** | `single (userdata)` | U-Boot 镜像是按 `userdata` 构建的；双系统（`linux`）需要另编一份。 |
-| **产物** | `rootfs.img` + `uboot-*.img` | 没有 `boot.img`；U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
+rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽都刷），从文件系统的 `/boot/extlinux/extlinux.conf` 启动 Linux，不生成 `boot.img`。
+
+| 参数 | 取值 | 说明 |
+|------|------|------|
+| **Quiet Boot** | `off` / `on` / `all` | `off`（默认）保留包里的 verbose fallback；`on` 用 sed 往条目里加 quiet/splash；`all` 在 verbose 条目前插入一个 quiet 条目，菜单里静默第一、详细第二。 |
+| **Boot mode** | `single (userdata)`（默认） / `dual (linux)` / `custom` | `single` 从 `userdata` 启动；`dual` 需要 `linux` 分区。 |
+| **产物** | `rootfs.img` + `boot-uboot-sheng.img` | U-Boot 刷 `boot_b`（单系统两个槽都刷），rootfs 刷 `linux`/`userdata`。 |
 | **内核更新** | `dnf upgrade` | 直接更新 `/boot/sheng/vmlinuz` 和 `sheng.dtb`，`extlinux.conf` 不变。 |
 | **菜单** | `/boot/sheng-bootmenu.env` | 菜单项由 rootfs 提供，覆盖 U-Boot 内置的 "Boot NixOS"。 |
 
 ### 内核与固件
 
 内核（`kernel-sm8550`）和固件不再作为输入项，统一来自
-`.github/workflows/rootfs.yml` 里 `SHENG_PACKAGES_REPO` 的对应版本 Release
+`.github/workflows/rootfs-u-boot.yml` 里 `SHENG_PACKAGES_REPO` 的对应版本 Release
 （`fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm`）。要换内核或固件就指向自己的 fork。
 
 > **注意**  
@@ -107,7 +109,7 @@
 1. fork [GhfunNiHe/sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages)
 2. 修改 `kernel-sm8550/kernel-sm8550.spec`（版本、config、补丁）并在那边构建
 3. 发布包含 `kernel-sm8550-*.rpm` 的 Release
-4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
+4. 把 `.github/workflows/rootfs-u-boot.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
 
 ---
 
@@ -195,7 +197,7 @@ TWRP 不一定自带 `parted`。这里使用 [alghiffaryfa19 的静态编译版�
 fastboot erase dtbo_b
 
 # 2. 刷入 boot 镜像
-fastboot flash boot_b boot.img
+fastboot flash boot_b boot-uboot-sheng.img
 
 # 3. 将根文件系统刷入 linux 分区
 fastboot flash linux rootfs.img

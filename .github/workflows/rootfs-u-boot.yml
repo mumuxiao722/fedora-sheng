@@ -3,13 +3,10 @@
 
 name: Build Fedora RootFS (U-Boot)
 
-# Sensor / DSP stack is consumed from GhfunNiHe/sheng-fedora-packages instead
-# of being built here.  Keep the pin in one place: both jobs read these.
+# Device packages and the U-Boot kernel both come from upstream
+# GhfunNiHe/sheng-fedora-packages; keep the pin in one place.
 env:
-  # Device packages come from upstream; the kernel is the one built here
-  # (45 is the upstream CI artifact, 44/rawhide are built in this fork).
   UPSTREAM_REPO: GhfunNiHe/sheng-fedora-packages
-  KERNEL_REPO: mumuxiao722/sheng-fedora-packages
   # U-Boot built from mumuxiao722/u-boot with the ESP change reverted; the
   # env boots /boot/extlinux/extlinux.conf from PARTLABEL=userdata.
   UBOOT_REPO: mumuxiao722/u-boot
@@ -212,14 +209,14 @@ jobs:
       - name: "Resolve package release"
         run: |
           case "${{ inputs.fedora_version }}" in
-            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-44-kernel"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
-            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-45-kernel"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
-            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "KERNEL_RELEASE=fedora-rawhide-kernel" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
+            44)      echo "PKG_RELEASE=fedora-44-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc44" >> $GITHUB_ENV ;;
+            45)      echo "PKG_RELEASE=fedora-45-rpm"      >> $GITHUB_ENV; echo "PKG_DIST=fc45" >> $GITHUB_ENV ;;
+            rawhide) echo "PKG_RELEASE=fedora-rawhide-rpm" >> $GITHUB_ENV; echo "PKG_DIST=fc46" >> $GITHUB_ENV ;;
           esac
           echo "✓ package release resolved"
 
-      # Every device RPM comes from GhfunNiHe/sheng-fedora-packages.  The
-      # release tag is version-specific and resolved above.
+      # Every RPM, including the kernel, comes from the upstream release.
+      # The tag is version-specific and resolved above.
       #
       # U-Boot boots from the kernel package's extlinux.conf on the rootfs,
       # so this workflow does not build a boot.img at all.
@@ -233,16 +230,8 @@ jobs:
             --dir rpms/ \
             --clobber \
             --pattern '*.rpm'
-          gh release download "$KERNEL_RELEASE" \
-            --repo "$KERNEL_REPO" \
-            --dir kernel/ \
-            --clobber \
-            --pattern 'kernel-sm8550-*.rpm'
-          # The upstream release also ships a kernel RPM; never install both.
-          rm -f rpms/kernel-sm8550-*.rpm
-          cp kernel/kernel-sm8550-*.rpm rpms/
-          # kernel-sm8550-devel is only for out-of-tree module builds; with
-          # v4l2loopback inside the kernel package the image does not need it.
+          # The release carries both the device packages and the U-Boot
+          # kernel; drop the devel tree, it is only for out-of-tree builds.
           rm -f rpms/kernel-sm8550-devel-*.rpm
           gh release download "$UBOOT_TAG" \
             --repo "$UBOOT_REPO" \
