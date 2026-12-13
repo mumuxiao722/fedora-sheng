@@ -421,6 +421,10 @@ jobs:
           repo_gpgcheck=0
           enabled=1
           enabled_metadata=1
+          # Only the SSC-enabled iio-sensor-proxy is wanted from pocketblue.
+          # Everything else it carries (libssc 0.4.1, mesa, ...) must come from
+          # Fedora or the sheng COPR, so allow just this one package.
+          includepkgs=iio-sensor-proxy
           EOF
           echo "✓ pocketblue COPR repo written"
 
