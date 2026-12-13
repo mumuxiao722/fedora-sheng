@@ -239,8 +239,7 @@ This project benefits from the following outstanding work and community support:
 - [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - Mainline kernel and its sheng config
 - [sheng-firmware](https://github.com/ianchb/sheng-firmware) - Device firmware files
 - [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages) - Device packages and kernel/U-Boot packaging
-- [nixos-sheng](https://github.com/SushyDev/nixos-sheng) - NixOS and the U-Boot port for sheng
-- [arch-sheng](https://github.com/Murkiness4095/arch-sheng) - Arch Linux and prebuilt U-Boot images for sheng
+- [u-boot](https://github.com/SushyDev/u-boot) - U-Boot port for sheng
 - [Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) - Repartitioning notes and the statically linked parted
 - [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) - Keyboard backlight driver and tools
 - [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) - GNOME rotation, cover and power-key helpers

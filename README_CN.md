@@ -238,8 +238,7 @@ fastboot reboot
 - [sm8550-mainline](https://github.com/ianchb/sm8550-mainline) - SM8550 主线内核及其 sheng 配置
 - [sheng-firmware](https://github.com/ianchb/sheng-firmware) - 设备固件文件
 - [sheng-fedora-packages](https://github.com/GhfunNiHe/sheng-fedora-packages) - 设备包以及内核/U-Boot 打包
-- [nixos-sheng](https://github.com/SushyDev/nixos-sheng) - NixOS 和 sheng 的 U-Boot 移植
-- [arch-sheng](https://github.com/Murkiness4095/arch-sheng) - Arch Linux 和 sheng 的预编译 U-Boot 镜像
+- [u-boot](https://github.com/SushyDev/u-boot) - sheng 的 U-Boot 移植
 - [Linux-xiaomi-sheng](https://github.com/alghiffaryfa19/Linux-xiaomi-sheng) - 分区说明和静态编译的 parted
 - [xiaomi-sheng-keyboard-backlight](https://github.com/slhssb/xiaomi-sheng-keyboard-backlight) - 键盘背光驱动和工具
 - [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) - GNOME 旋转、合盖和电源键辅助
