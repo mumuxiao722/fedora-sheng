@@ -805,7 +805,7 @@ jobs:
         env:
           TARGET_USER: ${{ inputs.username }}
         run: |
-          sudo chroot "$ROOTFS_MOUNT" useradd -m -s /bin/bash -G wheel "$TARGET_USER"
+          sudo chroot "$ROOTFS_MOUNT" useradd -m -s /bin/bash -G wheel,audio "$TARGET_USER"
           echo "✓ User $TARGET_USER created"
 
       - name: "Set Passwords"
