@@ -392,6 +392,7 @@ jobs:
               libqmi \
               libmbim \
               polkit \
+              power-profiles-daemon \
               cracklib-dicts
           echo "✓ DNF installroot complete"
 
@@ -453,15 +454,17 @@ jobs:
             sudo tee "$ROOTFS_MOUNT/etc/fstab" > /dev/null
           echo "✓ fstab configured: root=PARTLABEL=$PARTITION"
 
-      - name: "Exclude Fedora's iio-sensor-proxy and libcamera"
+      - name: "Exclude Fedora's iio-sensor-proxy, libcamera and tuned-ppd"
         run: |
           # Every repo section gets its own excludepkgs line; the helper is
           # idempotent and appends instead of clobbering an existing value.
           # libcamera, its PipeWire plugin and iio-sensor-proxy must come
-          # from the COPR repos, not Fedora.
+          # from the COPR repos, not Fedora.  tuned-ppd conflicts with
+          # power-profiles-daemon and is only pulled in as a weak dependency
+          # of the desktop packages.
           sudo python3 .github/exclude-fedora-pkgs.py "$ROOTFS_MOUNT" \
-            iio-sensor-proxy 'libcamera*' pipewire-plugin-libcamera
-          echo "✓ Fedora's iio-sensor-proxy, libcamera and PipeWire plugin excluded"
+            iio-sensor-proxy 'libcamera*' pipewire-plugin-libcamera tuned-ppd
+          echo "✓ Fedora's iio-sensor-proxy, libcamera, PipeWire plugin and tuned-ppd excluded"
 
       - name: "Install sheng packages from COPR"
         run: |
@@ -878,6 +881,7 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable NetworkManager
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-resolved
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-timesyncd
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable power-profiles-daemon
           # The main adsprpcd already opens the adsp listener; the audiopd
           # unit opens a second one and fails with out of memory.  It is a
           # static unit started by udev, so disable is a no-op: mask it.
