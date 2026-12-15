@@ -421,6 +421,10 @@ jobs:
           repo_gpgcheck=0
           enabled=1
           enabled_metadata=1
+          # Only the SSC-enabled iio-sensor-proxy is wanted from pocketblue.
+          # Everything else it carries (libssc 0.4.1, mesa, ...) must come from
+          # Fedora or the sheng COPR, so allow just this one package.
+          includepkgs=iio-sensor-proxy
           EOF
           echo "✓ pocketblue COPR repo written"
 
@@ -878,18 +882,13 @@ jobs:
           # unit opens a second one and fails with out of memory.  It is a
           # static unit started by udev, so disable is a no-op: mask it.
           sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd_audiopd.service
-          # adsprpcd-sensorspd passes "sensorspd", which the daemon rejects,
-          # and sheng has no sensor DSP device.  Mask it until fastrpc is
-          # fixed upstream.
-          sudo chroot "$ROOTFS_MOUNT" systemctl mask adsprpcd-sensorspd.service
+          # Do NOT mask adsprpcd-sensorspd: despite the "Invalid domain name"
+          # line in its log, it brings up the sensor PD that publishes the
+          # SSC QMI service.  Without it iio-sensor-proxy finds no sensors and
+          # mutter auto-rotation stays disabled.
           sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-devauth
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-sheng-thp
           sudo chroot "$ROOTFS_MOUNT" systemctl enable xiaomi-charger-mode
-          # sheng-audio-init comes from sheng-device-support and is required:
-          # on-device testing showed audio only works with it enabled.  Its
-          # %post already enables it; make that explicit here so a future
-          # %post change cannot silently drop it.
-          sudo chroot "$ROOTFS_MOUNT" systemctl enable sheng-audio-init.service
           if [ "${{ inputs.desktop }}" = "Denial" ]; then
             sudo chroot "$ROOTFS_MOUNT" systemctl enable denial-iio-bridge
           fi
