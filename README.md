@@ -105,6 +105,7 @@ This repo no longer builds a kernel itself. To use your own kernel:
 2. Change `kernel-sm8550/kernel-sm8550.spec` (version, config, patches) and build it there
 3. Publish a release containing `kernel-sm8550-*.rpm`
 4. Point `SHENG_PACKAGES_REPO` in `.github/workflows/rootfs.yml` at your fork and publish the release as `fedora-44-rpm`, `fedora-45-rpm` or `fedora-rawhide-rpm`
+5. If you use a custom kernel built separately, exclude the COPR `kernel-sm8550` by adding `excludepkgs=kernel-sm8550` to the sheng COPR repo file; otherwise installing or upgrading will replace your custom kernel with COPR's build
 
 ---
 
