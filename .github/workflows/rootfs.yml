@@ -388,6 +388,7 @@ jobs:
               dnsmasq \
               lm_sensors \
               wireless-regdb \
+              qbootctl \
               glib2 \
               libqmi \
               libmbim \
@@ -488,7 +489,7 @@ jobs:
               alsa-xiaomi-sheng libcamera libcamera-gstreamer \
               xiaomi-sheng-firmware xiaomi-mipps-auth xiaomi-pen-status \
               xiaomi-sheng-fingerprint \
-              fastrpc fastrpc-services libva-v4l2-iris
+              fastrpc fastrpc-services libva-v4l2-iris qbootctl
             if rpm -q iio-sensor-proxy-ssc >/dev/null 2>&1; then
               echo "::error::iio-sensor-proxy-ssc should not be installed"
               exit 1
@@ -878,6 +879,9 @@ jobs:
           sudo chroot "$ROOTFS_MOUNT" systemctl enable NetworkManager
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-resolved
           sudo chroot "$ROOTFS_MOUNT" systemctl enable systemd-timesyncd
+          # Mark the active A/B slot successful on boot so the Qualcomm
+          # bootloader stops decrementing its tries/usable counter.
+          sudo chroot "$ROOTFS_MOUNT" systemctl enable qbootctl.service
           # The main adsprpcd already opens the adsp listener; the audiopd
           # unit opens a second one and fails with out of memory.  It is a
           # static unit started by udev, so disable is a no-op: mask it.
