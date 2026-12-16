@@ -104,6 +104,7 @@ rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽�
 2. 修改 `kernel-sm8550/kernel-sm8550.spec`（版本、config、补丁）并在那边构建
 3. 发布包含 `kernel-sm8550-*.rpm` 的 Release
 4. 把 `.github/workflows/rootfs.yml` 里的 `SHENG_PACKAGES_REPO` 指向你的 fork，并按 `fedora-44-rpm`、`fedora-45-rpm` 或 `fedora-rawhide-rpm` 命名发布 Release
+5. 如果使用独立构建的自定义内核，要在 sheng COPR 仓库文件里加上 `excludepkgs=kernel-sm8550`，排除 COPR 里的 `kernel-sm8550`；否则安装或升级时 COPR 的内核会覆盖你的自定义内核
 
 ---
 
