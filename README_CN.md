@@ -135,7 +135,6 @@ rootfs 通过 U-Boot 启动：U-Boot 镜像刷到 `boot_b`（单系统两个槽�
 | iio-sensor-proxy | [pocketblue/common](https://copr.fedorainfracloud.org/coprs/pocketblue/common/) | 启用 SSC 的代理；Fedora 官方同名包已被排除 |
 | fastrpc / fastrpc-services | Fedora | Qualcomm FastRPC 库和 DSP 守护进程 |
 | [sheng-gnome-fix](https://github.com/mumuxiao722/sheng-gnome-fix) | 本项目的 Release | GNOME 自动旋转、电源键息屏锁屏、系统级禁用挂起 |
-| [denial-iio-bridge](https://github.com/mumuxiao722/denial-iio-bridge) | 本项目的 Release | 把 `iio-sensor-proxy` 包装成 `org.steinerd`，让 Denial 自动旋转；临时方案，直到 [denialwm/denial#391](https://github.com/denialwm/denial/issues/391) 解决 |
 
 ---
 
