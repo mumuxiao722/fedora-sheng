@@ -134,7 +134,7 @@ on:
         default: 'default'
 
       selinux:
-        description: 'SELinux mode (permissive is the default and needs no config; enforcing keeps Fedora''s config; disabled opts out). enforcing relabels and reboots once on first boot'
+        description: 'SELinux mode (permissive writes an explicit config so package updates keep it; enforcing keeps Fedora''s config; disabled opts out). permissive/enforcing relabel and reboot once on first boot'
         type: choice
         options:
           - disabled
@@ -886,16 +886,17 @@ jobs:
       - name: "Configure SELinux"
         run: |
           MODE="${{ inputs.selinux }}"
-          if [ "$MODE" = "permissive" ]; then
-            # libselinux falls back to permissive when the config is absent, so
-            # removing the vendor config is the whole job; still relabel once.
-            sudo rm -f "$ROOTFS_MOUNT/etc/selinux/config"
-            sudo touch "$ROOTFS_MOUNT/.autorelabel"
-            echo "✓ SELinux permissive (config removed, relabels on first boot)"
-            exit 0
-          fi
           sudo mkdir -p "$ROOTFS_MOUNT/etc/selinux"
-          if [ "$MODE" = "disabled" ]; then
+          if [ "$MODE" = "permissive" ]; then
+            # Write an explicit config instead of deleting the vendor one.
+            # selinux-policy ships /etc/selinux/config as %config(noreplace),
+            # so an existing permissive file survives package updates; a
+            # missing one would be recreated with Fedora's enforcing default.
+            printf 'SELINUX=permissive\nSELINUXTYPE=targeted\n' | \
+              sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
+            sudo touch "$ROOTFS_MOUNT/.autorelabel"
+            echo "✓ SELinux permissive (explicit config, relabels on first boot)"
+          elif [ "$MODE" = "disabled" ]; then
             printf 'SELINUX=disabled\nSELINUXTYPE=targeted\n' | \
               sudo tee "$ROOTFS_MOUNT/etc/selinux/config" > /dev/null
             sudo rm -f "$ROOTFS_MOUNT/.autorelabel"

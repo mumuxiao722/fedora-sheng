@@ -55,7 +55,7 @@
 | **Denial: Mobile mode** | Denial：使用 Mobile 模式（类似 Android 平板的 UI）而非 Desktop 模式（仅 Desktop=Denial 时有效）。 | `true` / `false` | `true` |
 | **Denial: 插件管理器** | 一并安装 Denial 的插件管理器与插件构建工具（仅 Desktop=Denial 时有效）。增加约 82 MB，本镜像未对其做过其他验证。 | `true` / `false` | `false` |
 | **Quiet Boot** | `off` 详细输出（默认），`on` 静默+splash，`all` 静默条目在前、详细条目在后 | `off` / `on` / `all` | `off` |
-| **SELinux** | SELinux 模式。`permissive` 删除配置文件（libselinux 无配置时即 permissive）；`enforcing` 保留 Fedora 自带配置；`disabled` 完全关闭。 | `disabled` / `permissive` / `enforcing` | `permissive` |
+| **SELinux** | SELinux 模式。`permissive` 写入显式配置（避免软件包更新把它重置为 enforcing）；`enforcing` 保留 Fedora 自带配置；`disabled` 完全关闭。 | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | 启用 Quiet Boot 时使用的 Plymouth 主题（仅在 Quiet Boot 开启时生效） | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | 创建的用户是否自动登录 | `true` / `false` | `true` |
 | **Username** | 非 root 用户的用户名 | 字符串 | `username` |

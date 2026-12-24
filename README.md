@@ -55,7 +55,7 @@ When you trigger the **Build Fedora RootFS** workflow via `workflow_dispatch`, t
 | **Denial: Mobile mode** | Denial: launch in Mobile mode (Android-like tablet UI) instead of Desktop mode (only when Desktop=Denial). | `true` / `false` | `true` |
 | **Denial: Plugin manager** | Also install Denial's plugin manager and plugin build kit (only when Desktop=Denial). Adds about 82 MB, and nothing else in this image has been exercised against it. | `true` / `false` | `false` |
 | **Quiet Boot** | `off` = verbose (default), `on` = quiet/splash, `all` = quiet entry first and verbose entry second | `off` / `on` / `all` | `off` |
-| **SELinux** | SELinux mode. `permissive` removes the config (libselinux's default without one); `enforcing` keeps Fedora's config; `disabled` opts out. | `disabled` / `permissive` / `enforcing` | `permissive` |
+| **SELinux** | SELinux mode. `permissive` writes an explicit config (so package updates don't reset it to enforcing); `enforcing` keeps Fedora's config; `disabled` opts out. | `disabled` / `permissive` / `enforcing` | `permissive` |
 | **Plymouth theme** | Plymouth theme when Quiet Boot is on (only used when Quiet Boot is enabled) | `default` / `none` / `plymouth-theme-charge` / `plymouth-theme-breeze` / `plymouth-theme-spinner` / `plymouth-theme-spinfinity` / `plymouth-theme-solar` / `plymouth-theme-fade-in` | `default` |
 | **Autologin** | Whether the created user should be logged in automatically | `true` / `false` | `true` |
 | **Username** | Username for the non-root user | string | `username` |
